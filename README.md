@@ -1,3 +1,4 @@
+
 # Registration & Login Service — Backend
 
 A complete Spring Boot authentication backend for an e-commerce application. Provides user registration, login via email or mobile number, JWT-based session management, password recovery via email OTP, and password change.
