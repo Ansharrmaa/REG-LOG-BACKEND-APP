@@ -146,6 +146,7 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         return path.equals("/api/users/register") ||
                path.equals("/api/auth/login") ||
                path.startsWith("/api/v1/auth/") ||
+               path.startsWith("/api/payments/webhook/") ||
                path.startsWith("/swagger-ui") ||
                path.startsWith("/api-docs") ||
                path.startsWith("/v3/api-docs");

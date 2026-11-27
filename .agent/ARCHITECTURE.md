@@ -196,13 +196,66 @@ MySQL Database (`ecommerce_db`)
 
 ---
 
+## Payment & Order Service Entities & Database Tables
+
+### 8. `orders` Table (`Order` Entity)
+- `id` (BIGINT, Auto-generated Primary Key), `order_number` (VARCHAR, Unique public ID e.g. `ORD-...`)
+- `user_id` (BIGINT, FK -> users.id, Not Null)
+- `subtotal`, `shipping_fee`, `total_amount` (`DECIMAL(10,2)`), `currency` (`INR`)
+- `status` (Enum: `PAYMENT_PENDING`, `PAID`, `CONFIRMED`, `PAYMENT_FAILED`, `REFUND_REQUIRED`, `REFUNDED`, `EXPIRED`, `CANCELLED`)
+- **Shipping Address Columns:** `shipping_name`, `shipping_phone`, `address_line1`, `address_line2`, `city`, `state`, `postal_code`, `country`
+- **Retry Tracking:** `retry_count`, `max_retries`, `expires_at`, `created_at`, `updated_at`
+
+### 9. `order_items` Table (`OrderItem` Entity)
+- `id` (BIGINT, Auto-generated Primary Key), `order_id` (FK -> orders.id), `product_id` (FK -> products.id)
+- `product_name`, `first_image_url`, `unit_price`, `quantity`, `item_total`
+
+### 10. `payments` Table (`Payment` Entity)
+- `id` (BIGINT, Auto-generated Primary Key), `order_id` (FK -> orders.id), `user_id` (FK -> users.id)
+- `provider` (Enum: `RAZORPAY`, `CASHFREE`, `COD`)
+- `provider_order_id`, `provider_payment_id` (Unique nullable), `provider_signature`
+- `amount`, `currency`, `status` (Enum: `INITIATED`, `PENDING`, `SUCCESS`, `FAILED`, `ABANDONED`, `REFUND_PENDING`, `REFUNDED`)
+- `attempt_number`, `idempotency_key` (Unique), `failure_reason`, `created_at`, `updated_at`
+
+---
+
+## Payment & Order API Specifications
+
+### 13. Enabled Payment Providers: `GET /api/payments/providers`
+- Returns available providers (`RAZORPAY`, `CASHFREE`, `COD`), configuration status, and limits.
+
+### 14. Initiate Checkout / Payment: `POST /api/payments/initiate`
+- **Payload:** `{ "provider": "RAZORPAY|CASHFREE|COD", "idempotencyKey": "...", "shippingAddress": { ... } }`
+- Validates user, cart non-empty, live stock, shipping address; locks prices from DB; creates `Order` + `Payment`; delegates to `PaymentGatewayFactory` with Layer-1 automatic transient retries.
+- For `COD`: immediately deducts stock atomically, confirms order, and clears `cart_items`.
+- For online providers (`RAZORPAY`, `CASHFREE`): keeps `cart_items` intact until payment succeeds.
+
+### 15. Verify Payment: `POST /api/payments/verify`
+- **Payload:** `{ "orderNumber": "...", "provider": "...", "providerOrderId": "...", "providerPaymentId": "...", "providerSignature": "..." }`
+- Verifies cryptographic signature / gateway order payment status + exact amount match.
+- Inside one transaction: marks `Payment` `SUCCESS`, `Order` `PAID`, deducts `Product.stock` atomically, clears `cart_items`. If stock ran out mid-payment, triggers automatic refund (`REFUND_REQUIRED`).
+
+### 16. Retry / Switch Gateway: `POST /api/payments/retry`
+- **Payload:** `{ "orderNumber": "...", "provider": "RAZORPAY|CASHFREE|COD", "idempotencyKey": "..." }`
+- Allows retrying failed/abandoned orders up to `max_retries` (with live stock re-validation) and switching providers seamlessly.
+
+### 17. Async Webhook: `POST /api/payments/webhook/{provider}`
+- Public route verified by cryptographic signature; idempotent reconciliation safety net.
+
+### 18. Customer Orders: `GET /api/orders` & `GET /api/orders/{orderNumber}`
+- View customer order history, order status, and payment attempts.
+
+---
+
 ## Frontend Architecture
 
 ### Pages & Components
 - **Registration Page (`/register`)**: Username, email, password fields, "Sign Up" button, link to Login ("Already a user? Log in here").
 - **Login Page (`/login`)**: Username, password fields, "Sign In" button (with credentials), link to Register ("New user? Sign up here"). Role `ADMIN` routes to Admin Dashboard, `CUSTOMER` routes to Customer Home.
 - **Customer Home (`/` & `/customerhome`)**: Header with Logo, dynamic Cart Icon badge, Profile Dropdown, Category Navigation tabs, Product List grid with ₹ prices and "Add to Cart" buttons, Footer.
-- **Cart Page (`/cart`)**: Item list with images, names, unit prices, `+` and `-` quantity buttons, item totals, delete icon. Right side: Order Summary card (subtotal, shipping, total products, total) and "Proceed to Checkout" button. If empty: empty cart message and "Continue Shopping" link to `/customerhome`.
+- **Cart Page (`/cart`)**: Item list with images, names, unit prices, `+` and `-` quantity buttons, item totals, delete icon. Right side: Order Summary card (subtotal, shipping, total products, total) and "Proceed to Checkout" button linking to `/checkout`. If empty: empty cart message and "Continue Shopping" link to `/customerhome`.
+- **Checkout Page (`/checkout`)**: Collects & validates shipping address, renders backend-verified order summary, lets customer pick Razorpay (Test), Cashfree (Original), or Cash on Delivery, handles gateway checkout SDKs, and supports instant retry / provider switching on payment failures without losing the cart.
+- **Orders & Confirmation (`/orders`, `/order-confirmation/:orderNumber`)**: Displays order receipt, shipping address, payment attempts, and order history.
 - **Admin Dashboard (`/admin`)**: Management view for admin users.
 
 ---
@@ -210,10 +263,12 @@ MySQL Database (`ecommerce_db`)
 ## Coding Rules
 - The user always comes from the login token (`AuthenticationFilter`), never from request bodies or parameters.
 - All prices, subtotals, item totals, shipping charges, and final order totals are calculated on the backend.
+- Cart items are only cleared once payment is confirmed `SUCCESS` or a `COD` order is placed; failed payments keep the cart intact.
 
 ---
 
 ## Current Progress
 - ✅ Authentication done
 - ✅ Product done
-- 🔧 Cart in progress
+- ✅ Cart done
+- 🔧 Payment in progress

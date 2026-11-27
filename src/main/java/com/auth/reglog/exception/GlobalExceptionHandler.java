@@ -72,6 +72,25 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(PaymentException.class)
+    public ResponseEntity<ErrorResponse> handlePayment(PaymentException ex, HttpServletRequest request) {
+        HttpStatus status = ex.getStatus() != null ? ex.getStatus() : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(
+            ErrorResponse.builder()
+                .timestamp(Instant.now())
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(ex.getMessage())
+                .path(request.getRequestURI())
+                .errorCode(ex.getErrorCode())
+                .retryable(ex.isRetryable())
+                .suggestedAction(ex.getSuggestedAction())
+                .orderNumber(ex.getOrderNumber())
+                .remainingRetries(ex.getRemainingRetries())
+                .build()
+        );
+    }
+
     @ExceptionHandler(DuplicateResourceException.class)
     public ResponseEntity<ErrorResponse> handleDuplicate(
             DuplicateResourceException ex, HttpServletRequest request) {

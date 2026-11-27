@@ -27,8 +27,15 @@ import java.util.Optional;
 @Service
 public class CartService {
 
-    private static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("5000.00");
-    private static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("250.00");
+    public static final BigDecimal FREE_SHIPPING_THRESHOLD = new BigDecimal("5000.00");
+    public static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("250.00");
+
+    public static BigDecimal calculateShipping(BigDecimal subtotal) {
+        if (subtotal == null || subtotal.compareTo(BigDecimal.ZERO) <= 0) {
+            return BigDecimal.ZERO;
+        }
+        return subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0 ? BigDecimal.ZERO : STANDARD_SHIPPING_FEE;
+    }
 
     private final CartItemRepository cartItemRepository;
     private final ProductRepository productRepository;

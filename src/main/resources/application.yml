@@ -80,6 +80,26 @@ app:
       refill-tokens: 3
       refill-seconds: 300
 
+  payments:
+    order-expiry-minutes: ${PAYMENT_ORDER_EXPIRY_MINUTES:30}
+    max-retries: ${PAYMENT_MAX_RETRIES:5}
+    razorpay:
+      enabled: ${RAZORPAY_ENABLED:true}
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+      base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com/v1}
+    cashfree:
+      enabled: ${CASHFREE_ENABLED:true}
+      app-id: ${CASHFREE_APP_ID:}
+      secret-key: ${CASHFREE_SECRET_KEY:}
+      api-version: ${CASHFREE_API_VERSION:2023-08-01}
+      base-url: ${CASHFREE_BASE_URL:https://api.cashfree.com/pg}
+      mode: ${CASHFREE_MODE:production}
+    cod:
+      enabled: ${COD_ENABLED:true}
+      max-amount: ${COD_MAX_AMOUNT:100000}
+
 logging:
   level:
     com.auth.reglog: INFO
