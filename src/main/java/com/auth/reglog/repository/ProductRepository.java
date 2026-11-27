@@ -22,6 +22,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findByIdAndDeletedFalse(Long id);
 
+    boolean existsByNameIgnoreCase(String name);
+
     long countByDeletedFalse();
 
     List<Product> findByCategoryId(Long categoryId);

@@ -59,7 +59,8 @@ public class DataInitializer implements CommandLineRunner {
         seedDefaultAdminIfMissing();
 
         if (categoryRepository.count() > 0) {
-            log.info("Categories already exist (count: {}). Skipping sample seed.", categoryRepository.count());
+            log.info("Categories already exist (count: {}). Checking curated saree catalog...", categoryRepository.count());
+            seedCuratedRichSarees();
             return;
         }
 
@@ -130,6 +131,82 @@ public class DataInitializer implements CommandLineRunner {
         ));
 
         log.info("Sample categories and products created successfully.");
+        seedCuratedRichSarees();
+    }
+
+    private void seedCuratedRichSarees() {
+        Category heritageSarees = getOrCreateCategory("Heritage Sarees");
+        Category contemporaryDrapes = getOrCreateCategory("Contemporary Drapes");
+
+        List<SareeSeed> curatedSarees = List.of(
+                new SareeSeed(
+                        "Royal Emerald Banarasi Katan Silk Saree",
+                        "Pure mulberry Katan silk in jewel emerald handwoven in Varanasi with antique gold kadwa zari floral jaal.",
+                        new BigDecimal("34999.00"), 15, heritageSarees,
+                        "/images/sarees/banarasi-emerald.jpg"
+                ),
+                new SareeSeed(
+                        "Patan Patola Crimson Navratna Double Ikat Saree",
+                        "Rare museum-grade double-ikat Patola saree from Gujarat in ruby crimson and saffron gold geometric motifs.",
+                        new BigDecimal("58999.00"), 10, heritageSarees,
+                        "/images/sarees/patola-ruby.jpg"
+                ),
+                new SareeSeed(
+                        "Maharani Paithani Peacock Pallu Silk Saree",
+                        "Handloom Yeola Paithani in royal violet and magenta silk with luminous gold zari dancing peacock pallu.",
+                        new BigDecimal("42499.00"), 12, heritageSarees,
+                        "/images/sarees/paithani-peacock.jpg"
+                ),
+                new SareeSeed(
+                        "Assamese Muga Golden Tissue Heritage Saree",
+                        "Authentic GI-tagged Assamese Muga gold silk with natural champagne lustre and maroon kingkhap temple borders.",
+                        new BigDecimal("36499.00"), 14, heritageSarees,
+                        "/images/sarees/muga-gold.jpg"
+                ),
+                new SareeSeed(
+                        "Midnight Sapphire Gadwal Kuttu Zari Saree",
+                        "Interlocked kuttu weave in midnight blue silk paired with contrast sindoor-red and pure gold temple pallu.",
+                        new BigDecimal("27999.00"), 18, heritageSarees,
+                        "/images/sarees/gadwal-navy.jpg"
+                ),
+                new SareeSeed(
+                        "Kanchipuram Rosewood Tissue Bridal Silk Saree",
+                        "Lustrous rosewood maroon Kanjivaram korvai tissue silk saree woven with burnished copper-gold zari borders.",
+                        new BigDecimal("48999.00"), 9, contemporaryDrapes,
+                        "/images/sarees/kanchipuram-rose.jpg"
+                )
+        );
+
+        int inserted = 0;
+        for (SareeSeed seed : curatedSarees) {
+            if (!productRepository.existsByNameIgnoreCase(seed.name)) {
+                Product product = new Product();
+                product.setName(seed.name);
+                product.setDescription(seed.description);
+                product.setPrice(seed.price);
+                product.setStock(seed.stock);
+                product.setCategory(seed.category);
+
+                ProductImage image = new ProductImage();
+                image.setProduct(product);
+                image.setImageUrl(seed.imageUrl);
+                product.getImages().add(image);
+
+                productRepository.save(product);
+                inserted++;
+            }
+        }
+        if (inserted > 0) {
+            log.info("Seeded {} unique luxury rich sarees into catalog.", inserted);
+        }
+    }
+
+    private Category getOrCreateCategory(String categoryName) {
+        return categoryRepository.findByNameIgnoreCase(categoryName).orElseGet(() -> {
+            Category c = new Category();
+            c.setName(categoryName);
+            return categoryRepository.save(c);
+        });
     }
 
     private void seedDefaultAdminIfMissing() {
@@ -177,4 +254,6 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private record ProductSeed(String name, String description, BigDecimal price, int stock, String imageUrl) {}
+
+    private record SareeSeed(String name, String description, BigDecimal price, int stock, Category category, String imageUrl) {}
 }

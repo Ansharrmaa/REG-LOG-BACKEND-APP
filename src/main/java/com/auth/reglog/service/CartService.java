@@ -54,9 +54,20 @@ public class CartService {
      */
     @Transactional
     public CartResponse addToCart(User user, Long productId) {
+        return addToCart(user, productId, 1);
+    }
+
+    /**
+     * Add product to cart with explicit quantity (defaults to 1 when <= 0).
+     * If already exists for this user, increments quantity by requested amount.
+     * Rejects if product not found or requested quantity exceeds available stock.
+     */
+    @Transactional
+    public CartResponse addToCart(User user, Long productId, int quantityToAdd) {
         if (productId == null) {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Product ID must be provided");
         }
+        int increment = quantityToAdd > 0 ? quantityToAdd : 1;
 
         Product product = productRepository.findByIdAndDeletedFalse(productId)
                 .orElseThrow(() -> new AuthException(HttpStatus.BAD_REQUEST, "Product not found with ID: " + productId));
@@ -69,7 +80,7 @@ public class CartService {
 
         if (existingItemOpt.isPresent()) {
             CartItem item = existingItemOpt.get();
-            int newQuantity = item.getQuantity() + 1;
+            int newQuantity = item.getQuantity() + increment;
             if (newQuantity > product.getStock()) {
                 throw new AuthException(HttpStatus.BAD_REQUEST,
                         "Cannot add more. Requested quantity (" + newQuantity + ") exceeds available stock (" + product.getStock() + ")");
@@ -77,7 +88,11 @@ public class CartService {
             item.setQuantity(newQuantity);
             cartItemRepository.save(item);
         } else {
-            CartItem newItem = new CartItem(user, product, 1);
+            if (increment > product.getStock()) {
+                throw new AuthException(HttpStatus.BAD_REQUEST,
+                        "Cannot add more. Requested quantity (" + increment + ") exceeds available stock (" + product.getStock() + ")");
+            }
+            CartItem newItem = new CartItem(user, product, increment);
             cartItemRepository.save(newItem);
         }
 
