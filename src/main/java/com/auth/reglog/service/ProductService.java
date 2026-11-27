@@ -33,7 +33,7 @@ public class ProductService {
      */
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAllCategories() {
-        return categoryRepository.findAll()
+        return categoryRepository.findAllByOrderByIdAsc()
                 .stream()
                 .map(cat -> new CategoryResponse(cat.getId(), cat.getName()))
                 .toList();
@@ -44,7 +44,7 @@ public class ProductService {
      */
     @Transactional(readOnly = true)
     public List<String> getAllCategoryNames() {
-        return categoryRepository.findAll()
+        return categoryRepository.findAllByOrderByIdAsc()
                 .stream()
                 .map(Category::getName)
                 .toList();
