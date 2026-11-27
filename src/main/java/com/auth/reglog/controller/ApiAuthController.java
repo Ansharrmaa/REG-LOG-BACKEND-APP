@@ -80,6 +80,14 @@ public class ApiAuthController {
             userOpt = userRepository.findByEmail(username.toLowerCase());
         }
 
+        // Fallback check by numeric user ID if digits were entered
+        if (userOpt.isEmpty() && username.matches("^\\d+$")) {
+            try {
+                userOpt = userRepository.findById(Long.parseLong(username));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+
         if (userOpt.isEmpty() || !passwordEncoder.matches(request.getPassword(), userOpt.get().getPassword())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Invalid username or password"));
