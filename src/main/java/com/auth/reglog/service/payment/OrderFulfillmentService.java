@@ -54,7 +54,9 @@ public class OrderFulfillmentService {
                         "Payment attempt not found", false, "CONTACT_SUPPORT"));
 
         // Idempotency guard: if order was already finalized, return immediately
-        if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.CONFIRMED) {
+        if (order.getStatus() == OrderStatus.SUCCESS
+                || order.getStatus() == OrderStatus.PAID
+                || order.getStatus() == OrderStatus.CONFIRMED) {
             return order;
         }
 
@@ -68,11 +70,10 @@ public class OrderFulfillmentService {
 
         if (isCod) {
             payment.setStatus(PaymentStatus.PENDING);
-            order.setStatus(OrderStatus.CONFIRMED);
         } else {
             payment.setStatus(PaymentStatus.SUCCESS);
-            order.setStatus(OrderStatus.PAID);
         }
+        order.setStatus(OrderStatus.SUCCESS);
 
         if (providerPaymentId != null && !providerPaymentId.isBlank()) {
             payment.setProviderPaymentId(providerPaymentId);

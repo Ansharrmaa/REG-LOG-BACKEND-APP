@@ -8,7 +8,9 @@ import java.util.List;
 
 public class OrderResponse {
 
+    private Long id;
     private String orderNumber;
+    private Instant date;
     private OrderStatus status;
     private BigDecimal subtotal;
     private BigDecimal shippingFee;
@@ -32,8 +34,12 @@ public class OrderResponse {
     private List<OrderItemResponse> items;
     private List<PaymentAttemptResponse> paymentAttempts;
 
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
     public String getOrderNumber() { return orderNumber; }
     public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+    public Instant getDate() { return date; }
+    public void setDate(Instant date) { this.date = date; }
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
     public BigDecimal getSubtotal() { return subtotal; }

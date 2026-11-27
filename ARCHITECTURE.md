@@ -243,7 +243,8 @@ MySQL Database (`ecommerce_db`)
 - Public route verified by cryptographic signature; idempotent reconciliation safety net.
 
 ### 18. Customer Orders: `GET /api/orders` & `GET /api/orders/{orderNumber}`
-- View customer order history, order status, and payment attempts.
+- **Authorization:** Logged-in users only (user resolved via `AuthenticationFilter`).
+- **`GET /api/orders`**: Returns only the authenticated customer's `SUCCESS` orders, ordered newest first, containing `username` and `orders` list (each order with `id`, `orderNumber`, `date`, `totalAmount`, `items` where each item includes `productName`, `description`, `firstImageUrl`, `quantity`, `unitPrice` from `order_items`, and `lineTotal`). Does not expose raw entities.
 
 ---
 
@@ -252,10 +253,10 @@ MySQL Database (`ecommerce_db`)
 ### Pages & Components
 - **Registration Page (`/register`)**: Username, email, password fields, "Sign Up" button, link to Login ("Already a user? Log in here").
 - **Login Page (`/login`)**: Username, password fields, "Sign In" button (with credentials), link to Register ("New user? Sign up here"). Role `ADMIN` routes to Admin Dashboard, `CUSTOMER` routes to Customer Home.
-- **Customer Home (`/` & `/customerhome`)**: Header with Logo, dynamic Cart Icon badge, Profile Dropdown, Category Navigation tabs, Product List grid with ₹ prices and "Add to Cart" buttons, Footer.
+- **Customer Home (`/` & `/customerhome`)**: Header with Logo (navigating to `/customerhome`), dynamic Cart Icon badge, Profile Dropdown (with Orders option opening `/orders`), Category Navigation tabs, Product List grid with ₹ prices and "Add to Cart" buttons, Footer.
 - **Cart Page (`/cart`)**: Item list with images, names, unit prices, `+` and `-` quantity buttons, item totals, delete icon. Right side: Order Summary card (subtotal, shipping, total products, total) and "Proceed to Checkout" button linking to `/checkout`. If empty: empty cart message and "Continue Shopping" link to `/customerhome`.
-- **Checkout Page (`/checkout`)**: Collects & validates shipping address, renders backend-verified order summary, lets customer pick Razorpay (Test), Cashfree (Original), or Cash on Delivery, handles gateway checkout SDKs, and supports instant retry / provider switching on payment failures without losing the cart.
-- **Orders & Confirmation (`/orders`, `/order-confirmation/:orderNumber`)**: Displays order receipt, shipping address, payment attempts, and order history.
+- **Checkout Page (`/checkout`)**: Collects & validates shipping address, renders backend-verified order summary, lets customer pick Razorpay (Test), Cashfree (Original), or Cash on Delivery, handles gateway checkout SDKs, navigates to `/orders` after successful payment verification, and supports instant retry / provider switching on payment failures without losing the cart.
+- **Orders Page (`/orders`)**: Opened from the profile dropdown or post-payment verification; displays cards for each `SUCCESS` order (order ID, date, total) with a product table (image, name, description, quantity, unit price, line total formatted with `₹` and two decimals), or *"You have not placed any orders yet"* with a Start Shopping link, reusing Header & Footer, and redirecting to `/login` on `401`.
 - **Admin Dashboard (`/admin`)**: Management view for admin users.
 
 ---
@@ -264,6 +265,7 @@ MySQL Database (`ecommerce_db`)
 - The user always comes from the login token (`AuthenticationFilter`), never from request bodies or parameters.
 - All prices, subtotals, item totals, shipping charges, and final order totals are calculated on the backend.
 - Cart items are only cleared once payment is confirmed `SUCCESS` or a `COD` order is placed; failed payments keep the cart intact.
+- Customers see only their own orders, and unit prices are always taken from `order_items` (never live product prices).
 
 ---
 
@@ -271,4 +273,5 @@ MySQL Database (`ecommerce_db`)
 - ✅ Authentication done
 - ✅ Product done
 - ✅ Cart done
-- 🔧 Payment in progress
+- ✅ Payment done
+- ✅ Order done

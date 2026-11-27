@@ -76,7 +76,7 @@ public class PaymentService {
                         "Invalid idempotency key", false, "REFRESH_PAGE");
             }
             if (existing.getStatus() == PaymentStatus.INITIATED || existing.getStatus() == PaymentStatus.SUCCESS
-                    || existing.getOrder().getStatus() == OrderStatus.CONFIRMED) {
+                    || isOrderFinalized(existing.getOrder())) {
                 return buildInitiationFromExisting(existing);
             }
         }
@@ -157,7 +157,7 @@ public class PaymentService {
                         "Invalid idempotency key", false, "REFRESH_PAGE");
             }
             if (existing.getStatus() == PaymentStatus.INITIATED || existing.getStatus() == PaymentStatus.SUCCESS
-                    || existing.getOrder().getStatus() == OrderStatus.CONFIRMED) {
+                    || isOrderFinalized(existing.getOrder())) {
                 return buildInitiationFromExisting(existing);
             }
         }
@@ -168,7 +168,7 @@ public class PaymentService {
                     "Order not found: " + request.getOrderNumber(), false, "RETURN_TO_CART"
                 ));
 
-        if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.CONFIRMED) {
+        if (isOrderFinalized(order)) {
             throw new PaymentException(
                 HttpStatus.CONFLICT,
                 "PAYMENT_ALREADY_COMPLETED",
@@ -252,7 +252,7 @@ public class PaymentService {
                     "Order not found: " + request.getOrderNumber(), false, "VIEW_ORDERS"
                 ));
 
-        if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.CONFIRMED) {
+        if (isOrderFinalized(order)) {
             return orderService.toOrderResponse(order);
         }
 
@@ -317,7 +317,7 @@ public class PaymentService {
                     "Order not found", false, "RETURN_TO_CART"
                 ));
 
-        if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.CONFIRMED) {
+        if (isOrderFinalized(order)) {
             return orderService.toOrderResponse(order);
         }
 
@@ -361,7 +361,7 @@ public class PaymentService {
         Payment payment = paymentOpt.get();
         Order order = payment.getOrder();
 
-        if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.CONFIRMED) {
+        if (isOrderFinalized(order)) {
             return; // Idempotent: already confirmed
         }
 
@@ -389,7 +389,7 @@ public class PaymentService {
      */
     public void reconcilePayment(Payment payment) {
         Order order = payment.getOrder();
-        if (order.getStatus() == OrderStatus.PAID || order.getStatus() == OrderStatus.CONFIRMED) {
+        if (isOrderFinalized(order)) {
             return;
         }
         PaymentGateway gateway = gatewayFactory.getGateway(payment.getProvider());
@@ -494,9 +494,14 @@ public class PaymentService {
         res.setAttemptNumber(existing.getAttemptNumber());
         res.setMaxRetries(order.getMaxRetries());
         res.setProviderOrderId(existing.getProviderOrderId());
-        res.setInstantConfirmed(order.getStatus() == OrderStatus.CONFIRMED || order.getStatus() == OrderStatus.PAID);
+        res.setInstantConfirmed(isOrderFinalized(order));
         res.setMessage("Resumed existing payment session");
         return res;
+    }
+
+    private boolean isOrderFinalized(Order order) {
+        OrderStatus st = order.getStatus();
+        return st == OrderStatus.SUCCESS || st == OrderStatus.PAID || st == OrderStatus.CONFIRMED;
     }
 
     private void applyShippingAddress(Order order, ShippingAddressRequest addr) {

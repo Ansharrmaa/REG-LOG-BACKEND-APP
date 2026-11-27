@@ -1,6 +1,7 @@
 package com.auth.reglog.entity;
 
 public enum OrderStatus {
+    SUCCESS,
     PAYMENT_PENDING,
     PAID,
     CONFIRMED,
