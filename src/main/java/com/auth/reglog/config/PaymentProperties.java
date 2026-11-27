@@ -28,18 +28,28 @@ public class PaymentProperties {
 
     public static class RazorpayProps {
         private boolean enabled = true;
+        private boolean testSimulation = true;
+        private String testSecret = "siyavastra_rzp_test_hmac_secret";
         private String keyId = "";
         private String keySecret = "";
         private String webhookSecret = "";
         private String baseUrl = "https://api.razorpay.com/v1";
 
-        public boolean isConfigured() {
+        public boolean isLiveKeyConfigured() {
             return keyId != null && !keyId.isBlank() && !keyId.contains("CHANGE_ME")
                 && keySecret != null && !keySecret.isBlank() && !keySecret.contains("CHANGE_ME");
         }
 
+        public boolean isConfigured() {
+            return isLiveKeyConfigured() || testSimulation;
+        }
+
         public boolean isEnabled() { return enabled; }
         public void setEnabled(boolean enabled) { this.enabled = enabled; }
+        public boolean isTestSimulation() { return testSimulation; }
+        public void setTestSimulation(boolean testSimulation) { this.testSimulation = testSimulation; }
+        public String getTestSecret() { return testSecret; }
+        public void setTestSecret(String testSecret) { this.testSecret = testSecret; }
         public String getKeyId() { return keyId; }
         public void setKeyId(String keyId) { this.keyId = keyId; }
         public String getKeySecret() { return keySecret; }

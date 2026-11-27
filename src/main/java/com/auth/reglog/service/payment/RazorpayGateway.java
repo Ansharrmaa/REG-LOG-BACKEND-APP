@@ -64,14 +64,17 @@ public class RazorpayGateway implements PaymentGateway {
     @Override
     public PaymentProviderInfoResponse getProviderInfo() {
         String keyId = properties.getRazorpay().getKeyId();
-        boolean isTest = keyId != null && keyId.startsWith("rzp_test_");
+        boolean simulated = isTestSimulationMode();
+        boolean isTest = simulated || (keyId != null && keyId.startsWith("rzp_test_"));
         return new PaymentProviderInfoResponse(
             PaymentProvider.RAZORPAY,
             "Razorpay",
             true,
             isEnabled(),
             isConfigured(),
-            "UPI, Credit/Debit Cards, NetBanking & Wallets",
+            simulated
+                ? "UPI, Credit/Debit Cards, NetBanking & Wallets (Razorpay Test API)"
+                : "UPI, Credit/Debit Cards, NetBanking & Wallets",
             isTest ? "Test Mode" : "Secure Online"
         );
     }
@@ -79,6 +82,23 @@ public class RazorpayGateway implements PaymentGateway {
     @Override
     public GatewayModels.GatewayOrderResult createOrder(Order order, Payment payment, String returnUrl) {
         ensureConfigured();
+
+        if (isTestSimulationMode()) {
+            String rzpTestOrderId = "order_test_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 14);
+            String challengeToken = HmacUtil.hmacSha256Hex(
+                order.getOrderNumber() + "|" + rzpTestOrderId,
+                properties.getRazorpay().getTestSecret()
+            );
+            log.info("Initialized Razorpay Test API order {} for order {}", rzpTestOrderId, order.getOrderNumber());
+            return new GatewayModels.GatewayOrderResult(
+                rzpTestOrderId,
+                challengeToken,
+                "rzp_test_siyavastra",
+                "test-simulated",
+                false,
+                "Razorpay Test API checkout initialized"
+            );
+        }
 
         long amountInPaise = order.getTotalAmount().multiply(BigDecimal.valueOf(100)).longValueExact();
         Map<String, Object> body = new LinkedHashMap<>();
@@ -131,6 +151,24 @@ public class RazorpayGateway implements PaymentGateway {
             return new GatewayModels.GatewayVerificationResult(
                 false, request.getProviderPaymentId(), BigDecimal.ZERO, order.getCurrency(),
                 "Missing Razorpay payment ID or cryptographic signature"
+            );
+        }
+
+        if (isTestSimulationMode()) {
+            String expectedToken = HmacUtil.hmacSha256Hex(
+                order.getOrderNumber() + "|" + payment.getProviderOrderId(),
+                properties.getRazorpay().getTestSecret()
+            );
+            if (!payment.getProviderOrderId().equals(request.getProviderOrderId())
+                    || !HmacUtil.secureEquals(expectedToken, request.getProviderSignature())) {
+                log.warn("Razorpay Test API signature mismatch for order {}", order.getOrderNumber());
+                return new GatewayModels.GatewayVerificationResult(
+                    false, request.getProviderPaymentId(), BigDecimal.ZERO, order.getCurrency(),
+                    "Razorpay Test signature verification failed"
+                );
+            }
+            return new GatewayModels.GatewayVerificationResult(
+                true, request.getProviderPaymentId(), order.getTotalAmount(), order.getCurrency(), null
             );
         }
 
@@ -192,7 +230,7 @@ public class RazorpayGateway implements PaymentGateway {
 
     @Override
     public GatewayModels.GatewayStatusResult fetchPaymentStatus(Order order, Payment payment) {
-        if (!isConfigured() || payment.getProviderOrderId() == null) {
+        if (!isConfigured() || payment.getProviderOrderId() == null || isTestSimulationMode()) {
             return new GatewayModels.GatewayStatusResult(PaymentStatus.PENDING, null, BigDecimal.ZERO, null);
         }
 
@@ -257,6 +295,13 @@ public class RazorpayGateway implements PaymentGateway {
         if (!isConfigured() || payment.getProviderPaymentId() == null) {
             return new GatewayModels.GatewayRefundResult(false, null, "Razorpay not configured or payment ID missing");
         }
+        if (isTestSimulationMode()) {
+            return new GatewayModels.GatewayRefundResult(
+                true,
+                "rfnd_test_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10),
+                null
+            );
+        }
 
         try {
             long paise = amount.multiply(BigDecimal.valueOf(100)).longValueExact();
@@ -274,6 +319,10 @@ public class RazorpayGateway implements PaymentGateway {
         } catch (Exception ex) {
             return new GatewayModels.GatewayRefundResult(false, null, ex.getMessage());
         }
+    }
+
+    private boolean isTestSimulationMode() {
+        return !properties.getRazorpay().isLiveKeyConfigured() && properties.getRazorpay().isTestSimulation();
     }
 
     private void ensureConfigured() {
