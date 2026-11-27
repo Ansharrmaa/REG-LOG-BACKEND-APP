@@ -17,7 +17,7 @@ import java.util.List;
  * All endpoints require authentication (enforced by SecurityConfig.anyRequest().authenticated()).
  */
 @RestController
-@RequestMapping("/api/v1/categories")
+@RequestMapping("/api/categories")
 @Tag(name = "Categories", description = "Product category operations")
 public class CategoryController {
 

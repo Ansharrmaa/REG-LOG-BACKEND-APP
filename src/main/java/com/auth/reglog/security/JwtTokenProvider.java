@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
@@ -15,12 +16,6 @@ import java.util.UUID;
 
 /**
  * Handles JWT token generation, parsing, and validation.
- *
- * Signing algorithm: HS256 with a 256-bit+ key from environment.
- * Claims: sub (userId as string), jti (UUID), iat, exp, iss.
- *
- * Server-side revocation is enforced via the auth_sessions table
- * (checked in JwtAuthenticationFilter), not in this class.
  */
 @Component
 public class JwtTokenProvider {
@@ -34,17 +29,38 @@ public class JwtTokenProvider {
     }
 
     private SecretKey getSigningKey() {
-        byte[] keyBytes = Base64.getDecoder().decode(jwtConfig.getSecret());
+        String secret = jwtConfig.getSecret();
+        byte[] keyBytes;
+        try {
+            keyBytes = Base64.getDecoder().decode(secret);
+            if (keyBytes.length < 32) {
+                keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+            }
+        } catch (IllegalArgumentException e) {
+            keyBytes = secret.getBytes(StandardCharsets.UTF_8);
+        }
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
     /**
-     * Generate a new signed JWT for the given userId.
-     *
-     * @param userId   the user's database ID
-     * @param jti      a pre-generated UUID (caller owns this so it can be persisted)
-     * @return signed JWT string
+     * Generate a new signed JWT with username, role, and 1-hour expiry.
      */
+    public String generateToken(String username, String role) {
+        Instant now = Instant.now();
+        Instant expiry = now.plusMillis(jwtConfig.getExpirationMs()); // 3600000 ms = 1 hour
+
+        return Jwts.builder()
+                .subject(username)
+                .claim("role", role)
+                .id(UUID.randomUUID().toString())
+                .issuer(jwtConfig.getIssuer())
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(expiry))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    /** Legacy support for userId */
     public String generateToken(Long userId, String jti) {
         Instant now = Instant.now();
         Instant expiry = now.plusMillis(jwtConfig.getExpirationMs());
@@ -60,24 +76,44 @@ public class JwtTokenProvider {
     }
 
     /**
-     * Parse and validate the JWT. Returns the Claims if valid.
-     * Throws a JwtException subtype if invalid, expired, or malformed.
+     * Parse and validate the JWT. Returns Claims if valid.
      */
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(getSigningKey())
-                .requireIssuer(jwtConfig.getIssuer())
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
     }
 
-    /** Extract userId (subject) from a validated token string. */
-    public Long getUserIdFromToken(String token) {
-        return Long.parseLong(parseToken(token).getSubject());
+    public boolean validateToken(String token) {
+        try {
+            Claims claims = parseToken(token);
+            return claims.getExpiration().after(new Date());
+        } catch (Exception e) {
+            log.debug("Invalid JWT token: {}", e.getMessage());
+            return false;
+        }
     }
 
-    /** Extract jti from a validated token string. */
+    public String getUsernameFromToken(String token) {
+        return parseToken(token).getSubject();
+    }
+
+    public String getRoleFromToken(String token) {
+        Object role = parseToken(token).get("role");
+        return role != null ? role.toString() : null;
+    }
+
+    public Long getUserIdFromToken(String token) {
+        String sub = parseToken(token).getSubject();
+        try {
+            return Long.parseLong(sub);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     public String getJtiFromToken(String token) {
         return parseToken(token).getId();
     }
@@ -90,7 +126,6 @@ public class JwtTokenProvider {
         return Instant.now().plusMillis(jwtConfig.getExpirationMs());
     }
 
-    /** Generate a fresh UUID suitable for use as jti. */
     public static String generateJti() {
         return UUID.randomUUID().toString();
     }

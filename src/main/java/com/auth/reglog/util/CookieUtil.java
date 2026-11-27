@@ -3,10 +3,12 @@ package com.auth.reglog.util;
 import com.auth.reglog.config.JwtConfig;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Component;
 
 /**
- * Utility for creating and clearing the AUTH_TOKEN HttpOnly cookie.
+ * Utility for creating and clearing the authToken HttpOnly cookie.
  */
 @Component
 public class CookieUtil {
@@ -18,43 +20,46 @@ public class CookieUtil {
     }
 
     /**
-     * Set the AUTH_TOKEN HttpOnly cookie with the given JWT value.
-     *
-     * @param response   the HttpServletResponse
-     * @param token      the signed JWT string
-     * @param maxAgeSeconds cookie max-age in seconds
+     * Set the authToken HttpOnly cookie with the given JWT value.
      */
     public void addAuthCookie(HttpServletResponse response, String token, int maxAgeSeconds) {
-        Cookie cookie = buildCookie(token, maxAgeSeconds);
-        response.addCookie(cookie);
-        // Append SameSite attribute via Set-Cookie header (Java Servlet API doesn't expose SameSite)
-        appendSameSite(response, cookie, "Lax");
+        // Standard Servlet Cookie
+        Cookie servletCookie = new Cookie("authToken", token);
+        servletCookie.setHttpOnly(true);
+        servletCookie.setSecure(jwtConfig.isCookieSecure());
+        servletCookie.setPath("/");
+        servletCookie.setMaxAge(maxAgeSeconds);
+        response.addCookie(servletCookie);
+
+        // Spring ResponseCookie for modern browsers (SameSite attribute)
+        ResponseCookie cookie = ResponseCookie.from("authToken", token)
+                .httpOnly(true)
+                .secure(jwtConfig.isCookieSecure())
+                .path("/")
+                .maxAge(maxAgeSeconds)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
     /**
-     * Clear the AUTH_TOKEN cookie. Matching attributes are required for the browser
-     * to actually delete the cookie.
+     * Clear the authToken cookie in the browser.
      */
     public void clearAuthCookie(HttpServletResponse response) {
-        Cookie cookie = buildCookie("", 0);
-        response.addCookie(cookie);
-        appendSameSite(response, cookie, "Lax");
-    }
+        Cookie servletCookie = new Cookie("authToken", "");
+        servletCookie.setHttpOnly(true);
+        servletCookie.setSecure(jwtConfig.isCookieSecure());
+        servletCookie.setPath("/");
+        servletCookie.setMaxAge(0);
+        response.addCookie(servletCookie);
 
-    private Cookie buildCookie(String value, int maxAge) {
-        Cookie cookie = new Cookie(jwtConfig.getCookieName(), value);
-        cookie.setHttpOnly(true);
-        cookie.setSecure(jwtConfig.isCookieSecure());
-        cookie.setPath("/");
-        cookie.setMaxAge(maxAge);
-        return cookie;
-    }
-
-    private void appendSameSite(HttpServletResponse response, Cookie cookie, String sameSite) {
-        // Augment existing Set-Cookie header to add SameSite attribute
-        String existing = response.getHeader("Set-Cookie");
-        if (existing != null && existing.contains(cookie.getName())) {
-            response.setHeader("Set-Cookie", existing + "; SameSite=" + sameSite);
-        }
+        ResponseCookie cookie = ResponseCookie.from("authToken", "")
+                .httpOnly(true)
+                .secure(jwtConfig.isCookieSecure())
+                .path("/")
+                .maxAge(0)
+                .sameSite("Lax")
+                .build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 }

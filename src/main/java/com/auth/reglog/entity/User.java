@@ -7,8 +7,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 
 /**
- * Persistent user entity. Never expose this directly via API responses.
- * Use UserResponse DTO for all public-facing representations.
+ * User entity for e-commerce authentication and profile management.
  */
 @Entity
 @Table(name = "users")
@@ -18,20 +17,24 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "full_name", nullable = false, length = 100)
-    private String fullName;
+    @Column(name = "username", nullable = false, unique = true, length = 100)
+    private String username;
 
-    /** Stored normalized (lowercase, trimmed). Unique index enforced at DB level. */
-    @Column(name = "email", nullable = false, unique = true)
+    @Column(name = "email", nullable = false, unique = true, length = 150)
     private String email;
 
-    /** Stored as exactly 10 digits. Unique index enforced at DB level. */
-    @Column(name = "mobile_number", nullable = false, unique = true, length = 10)
-    private String mobileNumber;
+    @Column(name = "password", nullable = false)
+    private String password;
 
-    /** BCrypt hash only. Raw password is never stored. */
-    @Column(name = "password_hash", nullable = false)
-    private String passwordHash;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role", nullable = false, length = 20)
+    private Role role = Role.CUSTOMER;
+
+    @Column(name = "full_name", length = 100)
+    private String fullName;
+
+    @Column(name = "mobile_number", length = 20)
+    private String mobileNumber;
 
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
@@ -47,12 +50,16 @@ public class User {
     public User() {
     }
 
-    public User(Long id, String fullName, String email, String mobileNumber, String passwordHash, boolean active, Instant createdAt, Instant updatedAt) {
+    public User(Long id, String username, String email, String password, Role role,
+                String fullName, String mobileNumber, boolean active,
+                Instant createdAt, Instant updatedAt) {
         this.id = id;
-        this.fullName = fullName;
+        this.username = username;
         this.email = email;
+        this.password = password;
+        this.role = role;
+        this.fullName = fullName;
         this.mobileNumber = mobileNumber;
-        this.passwordHash = passwordHash;
         this.active = active;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
@@ -64,10 +71,12 @@ public class User {
 
     public static class Builder {
         private Long id;
-        private String fullName;
+        private String username;
         private String email;
+        private String password;
+        private Role role = Role.CUSTOMER;
+        private String fullName;
         private String mobileNumber;
-        private String passwordHash;
         private boolean active = true;
         private Instant createdAt;
         private Instant updatedAt;
@@ -77,8 +86,8 @@ public class User {
             return this;
         }
 
-        public Builder fullName(String fullName) {
-            this.fullName = fullName;
+        public Builder username(String username) {
+            this.username = username;
             return this;
         }
 
@@ -87,13 +96,28 @@ public class User {
             return this;
         }
 
-        public Builder mobileNumber(String mobileNumber) {
-            this.mobileNumber = mobileNumber;
+        public Builder password(String password) {
+            this.password = password;
             return this;
         }
 
         public Builder passwordHash(String passwordHash) {
-            this.passwordHash = passwordHash;
+            this.password = passwordHash;
+            return this;
+        }
+
+        public Builder role(Role role) {
+            this.role = role;
+            return this;
+        }
+
+        public Builder fullName(String fullName) {
+            this.fullName = fullName;
+            return this;
+        }
+
+        public Builder mobileNumber(String mobileNumber) {
+            this.mobileNumber = mobileNumber;
             return this;
         }
 
@@ -113,9 +137,11 @@ public class User {
         }
 
         public User build() {
-            return new User(id, fullName, email, mobileNumber, passwordHash, active, createdAt, updatedAt);
+            return new User(id, username, email, password, role, fullName, mobileNumber, active, createdAt, updatedAt);
         }
     }
+
+    // Getters and Setters
 
     public Long getId() {
         return id;
@@ -125,12 +151,12 @@ public class User {
         this.id = id;
     }
 
-    public String getFullName() {
-        return fullName;
+    public String getUsername() {
+        return username;
     }
 
-    public void setFullName(String fullName) {
-        this.fullName = fullName;
+    public void setUsername(String username) {
+        this.username = username;
     }
 
     public String getEmail() {
@@ -141,20 +167,45 @@ public class User {
         this.email = email;
     }
 
+    public String getPassword() {
+        return password;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    /** Compatibility alias for legacy services */
+    public String getPasswordHash() {
+        return password;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.password = passwordHash;
+    }
+
+    public Role getRole() {
+        return role;
+    }
+
+    public void setRole(Role role) {
+        this.role = role;
+    }
+
+    public String getFullName() {
+        return fullName;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
     public String getMobileNumber() {
         return mobileNumber;
     }
 
     public void setMobileNumber(String mobileNumber) {
         this.mobileNumber = mobileNumber;
-    }
-
-    public String getPasswordHash() {
-        return passwordHash;
-    }
-
-    public void setPasswordHash(String passwordHash) {
-        this.passwordHash = passwordHash;
     }
 
     public boolean isActive() {

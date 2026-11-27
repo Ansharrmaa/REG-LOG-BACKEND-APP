@@ -1,0 +1,135 @@
+package com.auth.reglog.config;
+
+import com.auth.reglog.entity.Category;
+import com.auth.reglog.entity.Product;
+import com.auth.reglog.entity.ProductImage;
+import com.auth.reglog.repository.CategoryRepository;
+import com.auth.reglog.repository.ProductRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+/**
+ * Startup initializer: when categories table is empty, inserts sample categories
+ * and 3 sample products per category with image, name, description, price, stock.
+ */
+@Component
+public class DataInitializer implements CommandLineRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DataInitializer.class);
+
+    private final CategoryRepository categoryRepository;
+    private final ProductRepository productRepository;
+
+    public DataInitializer(CategoryRepository categoryRepository,
+                           ProductRepository productRepository) {
+        this.categoryRepository = categoryRepository;
+        this.productRepository = productRepository;
+    }
+
+    @Override
+    @Transactional
+    public void run(String... args) {
+        if (categoryRepository.count() > 0) {
+            log.info("Categories already exist (count: {}). Skipping sample seed.", categoryRepository.count());
+            return;
+        }
+
+        log.info("Categories table is empty. Initializing sample categories and products...");
+
+        // 1. Heritage Sarees
+        createCategoryWithProducts("Heritage Sarees", List.of(
+                new ProductSeed("Varanasi Pure Katan Silk Saree in Crimson & Antique Zari",
+                        "Handwoven on traditional pit looms by master artisans of Varanasi with pure gold zari.",
+                        new BigDecimal("18499.00"), 12,
+                        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Kanjivaram Crimson Temple Border Silk Saree",
+                        "Authentic Kanchipuram weave with contrast korvai borders and rich pallu.",
+                        new BigDecimal("24999.00"), 8,
+                        "https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Chanderi Handloom Tissue Silk Saree",
+                        "Featherweight Chanderi tissue drape with delicate meenakari motifs.",
+                        new BigDecimal("12899.00"), 15,
+                        "https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=800&q=80")
+        ));
+
+        // 2. Bridal Couture
+        createCategoryWithProducts("Bridal Couture", List.of(
+                new ProductSeed("Gulbahar Hand-Embroidered Raw Silk Bridal Lehenga Set",
+                        "Exquisite bridal lehenga set featuring hand-sewn zardozi and marodi work.",
+                        new BigDecimal("44999.00"), 5,
+                        "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Rani Bagh Velvet Embroidered Bridal Ensemble",
+                        "Royal maroon micro-velvet kalidar lehenga encrusted with dabka and pearls.",
+                        new BigDecimal("59999.00"), 3,
+                        "https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Noor-e-Kashmir Organza Bridal Anarkali",
+                        "Layered silk organza silhouette embellished with Kashmiri tilla embroidery.",
+                        new BigDecimal("32499.00"), 7,
+                        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80")
+        ));
+
+        // 3. Kurta & Sets
+        createCategoryWithProducts("Kurta & Sets", List.of(
+                new ProductSeed("Chanderi Tissue Anarkali Suit with Resham Threadwork",
+                        "Elegant Chanderi tissue anarkali with resham threadwork and scalloped dupatta.",
+                        new BigDecimal("9499.00"), 25,
+                        "https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Ivory Silk Straight Kurta with Gota Patti Detailing",
+                        "Pure silk straight cut kurta set paired with farshi trousers and organza dupatta.",
+                        new BigDecimal("7899.00"), 30,
+                        "https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Angrakha Peplum Kurta with Dhoti Pants",
+                        "Contemporary silhouette in handspun mulberry silk with mirror work accents.",
+                        new BigDecimal("8299.00"), 18,
+                        "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=800&q=80")
+        ));
+
+        // 4. Contemporary Drapes
+        createCategoryWithProducts("Contemporary Drapes", List.of(
+                new ProductSeed("Champagne Georgette Drape Saree with Pearl Scalloped Border",
+                        "Modern pre-draped silhouette in flowy georgette with hand-stitched pearl border.",
+                        new BigDecimal("14899.00"), 15,
+                        "https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Emerald Green Satin Crepe Pre-Stitched Saree Gown",
+                        "Sculpted evening saree gown with structured shoulder drape and crystal highlights.",
+                        new BigDecimal("16499.00"), 10,
+                        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80"),
+                new ProductSeed("Metallic Blush Concept Drape with Embellished Belt",
+                        "Fluid pleated saree accompanied by an intricately embroidered statement belt.",
+                        new BigDecimal("17999.00"), 12,
+                        "https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?auto=format&fit=crop&w=800&q=80")
+        ));
+
+        log.info("Sample categories and products created successfully.");
+    }
+
+    private void createCategoryWithProducts(String categoryName, List<ProductSeed> products) {
+        Category category = new Category();
+        category.setName(categoryName);
+        Category savedCategory = categoryRepository.save(category);
+
+        for (ProductSeed seed : products) {
+            Product product = new Product();
+            product.setName(seed.name);
+            product.setDescription(seed.description);
+            product.setPrice(seed.price);
+            product.setStock(seed.stock);
+            product.setCategory(savedCategory);
+
+            ProductImage image = new ProductImage();
+            image.setProduct(product);
+            image.setImageUrl(seed.imageUrl);
+            product.getImages().add(image);
+
+            productRepository.save(product);
+        }
+    }
+
+    private record ProductSeed(String name, String description, BigDecimal price, int stock, String imageUrl) {}
+}

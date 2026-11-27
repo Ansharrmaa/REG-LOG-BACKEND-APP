@@ -1,6 +1,6 @@
 package com.auth.reglog.config;
 
-import com.auth.reglog.security.JwtAuthenticationFilter;
+import com.auth.reglog.filter.AuthenticationFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,10 +21,8 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
-import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.authentication.session.NullAuthenticatedSessionStrategy;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -34,65 +32,41 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Spring Security configuration.
- *
- * Key decisions:
- * - Stateless session (no server HttpSession)
- * - JWT read from HttpOnly AUTH_TOKEN cookie
- * - CSRF via CookieCsrfTokenRepository (XSRF-TOKEN cookie, X-XSRF-TOKEN header)
- * - CORS restricted to configured frontend origin with credentials
- * - BCrypt strength 12 for password hashing
+ * Spring Security configuration for E-Commerce application.
  */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final AuthenticationFilter authenticationFilter;
 
-    @Value("${app.cors.allowed-origin}")
+    @Value("${app.cors.allowed-origin:http://localhost:5173,http://localhost:5174}")
     private String allowedOrigin;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
-        this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+    public SecurityConfig(AuthenticationFilter authenticationFilter) {
+        this.authenticationFilter = authenticationFilter;
     }
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            // Stateless — no HttpSession used, avoid re-authenticating session strategies
             .sessionManagement(sm -> sm
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
             )
+            // CSRF disabled for stateless REST endpoints with HttpOnly cookie auth
+            .csrf(csrf -> csrf.disable())
 
-            // CSRF: cookie repository so JS can read XSRF-TOKEN and send X-XSRF-TOKEN header
-            // Disable CsrfAuthenticationStrategy replacing token on every stateless JWT request
-            .csrf(csrf -> csrf
-                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                .sessionAuthenticationStrategy(new NullAuthenticatedSessionStrategy())
-            )
-
-            // CORS — configured origin only, credentials allowed
+            // CORS
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
-            // Authorization rules
+            // Authorization is fully enforced by AuthenticationFilter per ARCHITECTURE.md
             .authorizeHttpRequests(auth -> auth
-                // Public auth endpoints
-                .requestMatchers(HttpMethod.GET,  "/api/v1/auth/csrf").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/forgot-password").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/verify-reset-otp").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/reset-password").permitAll()
-                // OpenAPI / Swagger (documentation only, no sensitive data)
-                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/api-docs/**").permitAll()
-                // Everything else requires authentication
-                .anyRequest().authenticated()
+                .anyRequest().permitAll()
             )
 
-            // Custom 401/403 responses — no HTML pages
+            // Custom 401/403 responses
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((request, response, authException) -> {
                     response.setStatus(HttpStatus.UNAUTHORIZED.value());
@@ -115,13 +89,13 @@ public class SecurityConfig {
                         "timestamp", Instant.now().toString(),
                         "status", 403,
                         "error", "Forbidden",
-                        "message", "Access denied"
+                        "message", "Admin access required"
                     )));
                 })
             )
 
-            // JWT filter before the standard username/password filter
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            // Register AuthenticationFilter
+            .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
@@ -135,24 +109,22 @@ public class SecurityConfig {
             .toList();
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
-        configuration.setAllowedHeaders(List.of("Content-Type", "X-XSRF-TOKEN", "Authorization", "Accept", "Origin"));
+        configuration.setAllowedHeaders(List.of("Content-Type", "Authorization", "Accept", "Origin", "X-Requested-With", "X-XSRF-TOKEN"));
         configuration.setAllowCredentials(true);
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/api/**", configuration);
+        source.registerCorsConfiguration("/**", configuration);
         return source;
     }
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        // Strength 12 — strong without being excessively slow on commodity hardware
         return new BCryptPasswordEncoder(12);
     }
 
     @Bean
     public UserDetailsService userDetailsService() {
-        // Minimal implementation; actual lookup happens in JwtAuthenticationFilter
         return username -> { throw new UsernameNotFoundException("Use JWT authentication"); };
     }
 

@@ -2,6 +2,7 @@ package com.auth.reglog.service;
 
 import com.auth.reglog.dto.response.CategoryResponse;
 import com.auth.reglog.dto.response.ProductResponse;
+import com.auth.reglog.entity.Category;
 import com.auth.reglog.entity.Product;
 import com.auth.reglog.entity.ProductImage;
 import com.auth.reglog.repository.CategoryRepository;
@@ -13,6 +14,7 @@ import java.util.List;
 
 /**
  * Service layer for product catalog operations.
+ * Filtering logic is performed directly in the database.
  */
 @Service
 public class ProductService {
@@ -38,14 +40,30 @@ public class ProductService {
     }
 
     /**
-     * Returns all products, optionally filtered by category.
-     *
-     * @param categoryId optional category filter (null means all products)
+     * Returns all category names as strings.
      */
     @Transactional(readOnly = true)
-    public List<ProductResponse> getAllProducts(Long categoryId) {
+    public List<String> getAllCategoryNames() {
+        return categoryRepository.findAll()
+                .stream()
+                .map(Category::getName)
+                .toList();
+    }
+
+    /**
+     * Returns all products, optionally filtered by category name or category ID.
+     * All filtering is executed in the database, not in memory.
+     *
+     * @param category   optional category name filter
+     * @param categoryId optional category ID filter
+     */
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAllProducts(String category, Long categoryId) {
         List<Product> products;
-        if (categoryId != null) {
+
+        if (category != null && !category.isBlank()) {
+            products = productRepository.findByCategoryNameIgnoreCase(category.trim());
+        } else if (categoryId != null) {
             products = productRepository.findByCategoryId(categoryId);
         } else {
             products = productRepository.findAll();
