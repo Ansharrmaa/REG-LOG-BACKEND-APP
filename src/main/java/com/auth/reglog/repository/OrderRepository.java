@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -30,4 +31,38 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
                                                      @Param("statuses") List<OrderStatus> statuses);
 
     List<Order> findByStatusAndExpiresAtBefore(OrderStatus status, Instant cutoff);
+
+    // Database-level aggregate queries counting ONLY SUCCESS orders
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o " +
+           "WHERE o.status = com.auth.reglog.entity.OrderStatus.SUCCESS " +
+           "AND o.createdAt >= :start AND o.createdAt < :end")
+    BigDecimal sumSuccessfulRevenueBetween(@Param("start") Instant start, @Param("end") Instant end);
+
+    @Query("SELECT COUNT(o) FROM Order o " +
+           "WHERE o.status = com.auth.reglog.entity.OrderStatus.SUCCESS " +
+           "AND o.createdAt >= :start AND o.createdAt < :end")
+    long countSuccessfulOrdersBetween(@Param("start") Instant start, @Param("end") Instant end);
+
+    @Query("SELECT COALESCE(SUM(o.totalAmount), 0) FROM Order o " +
+           "WHERE o.status = com.auth.reglog.entity.OrderStatus.SUCCESS")
+    BigDecimal sumOverallSuccessfulRevenue();
+
+    @Query("SELECT COUNT(o) FROM Order o " +
+           "WHERE o.status = com.auth.reglog.entity.OrderStatus.SUCCESS")
+    long countOverallSuccessfulOrders();
+
+    @Query("SELECT c.name, COALESCE(SUM(oi.quantity), 0), COALESCE(SUM(oi.itemTotal), 0) " +
+           "FROM OrderItem oi JOIN oi.order o JOIN oi.product p JOIN p.category c " +
+           "WHERE o.status = com.auth.reglog.entity.OrderStatus.SUCCESS " +
+           "AND o.createdAt >= :start AND o.createdAt < :end " +
+           "GROUP BY c.id, c.name " +
+           "ORDER BY SUM(oi.quantity) DESC")
+    List<Object[]> sumCategorySalesBetween(@Param("start") Instant start, @Param("end") Instant end);
+
+    @Query("SELECT c.name, COALESCE(SUM(oi.quantity), 0), COALESCE(SUM(oi.itemTotal), 0) " +
+           "FROM OrderItem oi JOIN oi.order o JOIN oi.product p JOIN p.category c " +
+           "WHERE o.status = com.auth.reglog.entity.OrderStatus.SUCCESS " +
+           "GROUP BY c.id, c.name " +
+           "ORDER BY SUM(oi.quantity) DESC")
+    List<Object[]> sumOverallCategorySales();
 }

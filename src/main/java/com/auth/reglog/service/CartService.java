@@ -58,7 +58,7 @@ public class CartService {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Product ID must be provided");
         }
 
-        Product product = productRepository.findById(productId)
+        Product product = productRepository.findByIdAndDeletedFalse(productId)
                 .orElseThrow(() -> new AuthException(HttpStatus.BAD_REQUEST, "Product not found with ID: " + productId));
 
         if (product.getStock() <= 0) {
@@ -152,7 +152,7 @@ public class CartService {
             return getCart(user);
         }
 
-        Product product = productRepository.findById(productId)
+        Product product = productRepository.findByIdAndDeletedFalse(productId)
                 .orElseThrow(() -> new AuthException(HttpStatus.BAD_REQUEST, "Product not found with ID: " + productId));
 
         if (newQuantity > product.getStock()) {

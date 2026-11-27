@@ -100,6 +100,11 @@ app:
       enabled: ${COD_ENABLED:true}
       max-amount: ${COD_MAX_AMOUNT:100000}
 
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    email: ${ADMIN_EMAIL:admin@siyavastra.com}
+    password: ${ADMIN_PASSWORD:Admin@123}
+
 logging:
   level:
     com.auth.reglog: INFO

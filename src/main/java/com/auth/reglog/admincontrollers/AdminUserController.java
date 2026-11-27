@@ -1,0 +1,35 @@
+package com.auth.reglog.admincontrollers;
+
+import com.auth.reglog.adminservices.AdminUserService;
+import com.auth.reglog.dto.request.AdminModifyUserRequest;
+import com.auth.reglog.dto.response.AdminUserResponse;
+import com.auth.reglog.dto.response.ApiResponse;
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/admin/users")
+public class AdminUserController {
+
+    private final AdminUserService adminUserService;
+
+    public AdminUserController(AdminUserService adminUserService) {
+        this.adminUserService = adminUserService;
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse> viewUser(@PathVariable("id") Long id) {
+        AdminUserResponse user = adminUserService.getUserById(id);
+        return ResponseEntity.ok(ApiResponse.of("User retrieved successfully", user));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse> modifyUser(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody AdminModifyUserRequest request
+    ) {
+        AdminUserResponse updated = adminUserService.modifyUser(id, request);
+        return ResponseEntity.ok(ApiResponse.of("User updated successfully", updated));
+    }
+}

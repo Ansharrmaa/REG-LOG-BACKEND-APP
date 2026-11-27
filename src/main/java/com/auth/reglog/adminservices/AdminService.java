@@ -26,7 +26,7 @@ public class AdminService {
     public Map<String, Object> getDashboardStats() {
         Map<String, Object> stats = new HashMap<>();
         stats.put("totalUsers", userRepository.count());
-        stats.put("totalProducts", productRepository.count());
+        stats.put("totalProducts", productRepository.countByDeletedFalse());
         stats.put("status", "System Operational");
         return stats;
     }

@@ -3,11 +3,16 @@ package com.auth.reglog.config;
 import com.auth.reglog.entity.Category;
 import com.auth.reglog.entity.Product;
 import com.auth.reglog.entity.ProductImage;
+import com.auth.reglog.entity.Role;
+import com.auth.reglog.entity.User;
 import com.auth.reglog.repository.CategoryRepository;
 import com.auth.reglog.repository.ProductRepository;
+import com.auth.reglog.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,8 +20,9 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Startup initializer: when categories table is empty, inserts sample categories
- * and 3 sample products per category with image, name, description, price, stock.
+ * Startup initializer:
+ * 1. Seeds a default ADMIN user from configuration if no ADMIN exists yet.
+ * 2. When categories table is empty, inserts sample categories and 3 sample products per category.
  */
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -25,16 +31,33 @@ public class DataInitializer implements CommandLineRunner {
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    @Value("${app.admin.username:admin}")
+    private String adminUsername;
+
+    @Value("${app.admin.email:admin@siyavastra.com}")
+    private String adminEmail;
+
+    @Value("${app.admin.password:Admin@123}")
+    private String adminPassword;
 
     public DataInitializer(CategoryRepository categoryRepository,
-                           ProductRepository productRepository) {
+                           ProductRepository productRepository,
+                           UserRepository userRepository,
+                           PasswordEncoder passwordEncoder) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     @Transactional
     public void run(String... args) {
+        seedDefaultAdminIfMissing();
+
         if (categoryRepository.count() > 0) {
             log.info("Categories already exist (count: {}). Skipping sample seed.", categoryRepository.count());
             return;
@@ -107,6 +130,28 @@ public class DataInitializer implements CommandLineRunner {
         ));
 
         log.info("Sample categories and products created successfully.");
+    }
+
+    private void seedDefaultAdminIfMissing() {
+        if (userRepository.existsByRole(Role.ADMIN)) {
+            return;
+        }
+        String cleanUsername = adminUsername.trim();
+        String cleanEmail = adminEmail.trim().toLowerCase();
+        if (userRepository.existsByUsername(cleanUsername) || userRepository.existsByEmail(cleanEmail)) {
+            log.warn("Default admin username/email already exists with non-ADMIN role; skipping admin seed.");
+            return;
+        }
+        User admin = User.builder()
+                .username(cleanUsername)
+                .email(cleanEmail)
+                .password(passwordEncoder.encode(adminPassword))
+                .fullName("System Administrator")
+                .role(Role.ADMIN)
+                .active(true)
+                .build();
+        userRepository.save(admin);
+        log.info("Default ADMIN user created from configuration: {}", cleanUsername);
     }
 
     private void createCategoryWithProducts(String categoryName, List<ProductSeed> products) {

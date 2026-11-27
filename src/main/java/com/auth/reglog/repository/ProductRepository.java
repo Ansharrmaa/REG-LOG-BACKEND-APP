@@ -8,9 +8,21 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
+
+    List<Product> findByDeletedFalse();
+
+    List<Product> findByCategoryIdAndDeletedFalse(Long categoryId);
+
+    @Query("SELECT p FROM Product p WHERE p.deleted = false AND LOWER(p.category.name) = LOWER(:categoryName)")
+    List<Product> findByCategoryNameIgnoreCaseAndDeletedFalse(@Param("categoryName") String categoryName);
+
+    Optional<Product> findByIdAndDeletedFalse(Long id);
+
+    long countByDeletedFalse();
 
     List<Product> findByCategoryId(Long categoryId);
 

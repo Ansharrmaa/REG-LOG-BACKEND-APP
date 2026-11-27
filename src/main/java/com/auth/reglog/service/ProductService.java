@@ -62,11 +62,11 @@ public class ProductService {
         List<Product> products;
 
         if (category != null && !category.isBlank()) {
-            products = productRepository.findByCategoryNameIgnoreCase(category.trim());
+            products = productRepository.findByCategoryNameIgnoreCaseAndDeletedFalse(category.trim());
         } else if (categoryId != null) {
-            products = productRepository.findByCategoryId(categoryId);
+            products = productRepository.findByCategoryIdAndDeletedFalse(categoryId);
         } else {
-            products = productRepository.findAll();
+            products = productRepository.findByDeletedFalse();
         }
 
         return products.stream()

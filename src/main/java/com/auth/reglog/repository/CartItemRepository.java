@@ -29,6 +29,10 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
     @Query("DELETE FROM CartItem c WHERE c.user.id = :userId")
     void deleteAllByUserId(@Param("userId") Long userId);
 
+    @Modifying
+    @Query("DELETE FROM CartItem c WHERE c.product.id = :productId")
+    void deleteAllByProductId(@Param("productId") Long productId);
+
     @Query("SELECT COALESCE(SUM(c.quantity), 0) FROM CartItem c WHERE c.user.id = :userId")
     int sumQuantityByUserId(@Param("userId") Long userId);
 }

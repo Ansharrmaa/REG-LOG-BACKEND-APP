@@ -248,6 +248,26 @@ MySQL Database (`ecommerce_db`)
 
 ---
 
+## Admin Services Architecture (`admincontrollers` & `adminservices`)
+
+### Authentication Rules
+- All `/admin/**` backend URLs require `Role.ADMIN` enforced by `AuthenticationFilter` (returns `403 Forbidden` for non-admin users, `401 Unauthorized` when unauthenticated).
+- Admin users are **never** created through public user registration (`/api/users/register` always assigns `Role.CUSTOMER`).
+- On application startup, if no `ADMIN` exists in `users`, a default admin user is seeded from configuration with a BCrypt-hashed password.
+
+### Admin API Conventions (All Restricted to `ADMIN` Role)
+- **Add Product**: `POST /admin/products` — accepts `name`, `description`, `price` (> 0), `stock` (>= 0), `category` (category ID or name), and `imageUrl`. Rejects invalid/missing fields or unknown categories with `400 Bad Request`.
+- **Delete Product**: `DELETE /admin/products/{id}` — soft-deletes product (`deleted = true` so past orders remain readable) and removes it from all shopping carts (`cart_items`).
+- **View User Details**: `GET /admin/users/{id}` — returns `id`, `username`, `email`, `role`, and `createdAt` (never returns password). Returns `404 Not Found` (`"User not found"`) for unknown ID.
+- **Modify User**: `PUT /admin/users/{id}` — updates `username`, `email`, and `role`. Rejects duplicate username/email used by another user (`400 Bad Request`) and `"User not found"` (`404`) for unknown ID.
+- **Daily Business Report**: `GET /admin/reports/daily?date=YYYY-MM-DD`
+- **Monthly Business Report**: `GET /admin/reports/monthly?month=M&year=YYYY`
+- **Yearly Business Report**: `GET /admin/reports/yearly?year=YYYY`
+- **Overall Business Report**: `GET /admin/reports/overall`
+- *(Each report computes `totalRevenue` and `categorySales` strictly in the database from `SUCCESS` orders only.)*
+
+---
+
 ## Frontend Architecture
 
 ### Pages & Components
@@ -257,7 +277,9 @@ MySQL Database (`ecommerce_db`)
 - **Cart Page (`/cart`)**: Item list with images, names, unit prices, `+` and `-` quantity buttons, item totals, delete icon. Right side: Order Summary card (subtotal, shipping, total products, total) and "Proceed to Checkout" button linking to `/checkout`. If empty: empty cart message and "Continue Shopping" link to `/customerhome`.
 - **Checkout Page (`/checkout`)**: Collects & validates shipping address, renders backend-verified order summary, lets customer pick Razorpay (Test), Cashfree (Original), or Cash on Delivery, handles gateway checkout SDKs, navigates to `/orders` after successful payment verification, and supports instant retry / provider switching on payment failures without losing the cart.
 - **Orders Page (`/orders`)**: Opened from the profile dropdown or post-payment verification; displays cards for each `SUCCESS` order (order ID, date, total) with a product table (image, name, description, quantity, unit price, line total formatted with `₹` and two decimals), or *"You have not placed any orders yet"* with a Start Shopping link, reusing Header & Footer, and redirecting to `/login` on `401`.
-- **Admin Dashboard (`/admin`)**: Management view for admin users.
+- **Admin Login Page (`/admin/login`)**: Username and password login for admins with `"Not an admin? Login as user"` link to `/login`. Redirects `ADMIN` users to Admin Dashboard (`/admin` / `/admin/dashboard`); displays `"Access denied"` if a `CUSTOMER` logs in here.
+- **Admin Dashboard Page (`/admin` & `/admin/dashboard`)**: Store logo header with `"Welcome, admin"` and Logout button; 8 action cards (Add Product, Delete Product, View User Details, Modify User, Daily/Monthly/Yearly/Overall Business) opening a reusable `AdminModal` component.
+- **Reusable Modal Component (`AdminModal`)**: Shared modal component rendering forms, `"Are you sure?"` delete confirmations, business report tables, and inline success/error messages.
 
 ---
 
@@ -266,6 +288,7 @@ MySQL Database (`ecommerce_db`)
 - All prices, subtotals, item totals, shipping charges, and final order totals are calculated on the backend.
 - Cart items are only cleared once payment is confirmed `SUCCESS` or a `COD` order is placed; failed payments keep the cart intact.
 - Customers see only their own orders, and unit prices are always taken from `order_items` (never live product prices).
+- Business reports count only `SUCCESS` orders (aggregated in DB), and admin APIs never return user passwords.
 
 ---
 
@@ -275,3 +298,4 @@ MySQL Database (`ecommerce_db`)
 - ✅ Cart done
 - ✅ Payment done
 - ✅ Order done
+- ✅ Admin Services done
