@@ -66,8 +66,9 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(AuthException.class)
     public ResponseEntity<ErrorResponse> handleAuth(AuthException ex, HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
-            buildError(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI())
+        HttpStatus status = ex.getStatus() != null ? ex.getStatus() : HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status).body(
+            buildError(status, ex.getMessage(), request.getRequestURI())
         );
     }
 

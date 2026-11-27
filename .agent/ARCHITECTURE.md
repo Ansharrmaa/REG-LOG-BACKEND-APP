@@ -160,16 +160,60 @@ MySQL Database (`ecommerce_db`)
 
 ---
 
+## Cart-Service Entities & Database Tables
+
+### 7. `cart_items` Table (`CartItem` Entity)
+- `id` (BIGINT, Auto-generated Primary Key)
+- `user_id` (BIGINT, FK -> users.id, Not Null)
+- `product_id` (BIGINT, FK -> products.id, Not Null)
+- `quantity` (INT, Not Null)
+- Unique constraint on `(user_id, product_id)` — one row per user and product.
+
+---
+
+## Cart-Service API Specifications (Logged-In Users Only)
+
+### 8. Add to Cart: `POST /api/cart/add`
+- **Payload:** `{ "productId": 1 }`
+- **Behavior:** User taken from login token (via `AuthenticationFilter`). If item already in cart, increment quantity by 1; otherwise create with quantity 1.
+- **Validation:** 400 Bad Request if product does not exist or requested quantity exceeds available stock.
+
+### 9. Get Cart: `GET /api/cart`
+- Returns cart items (`productId`, `name`, `firstImageUrl`, `unitPrice`, `quantity`, `itemTotal`) and order summary (`subtotal`, `shipping`, `totalProducts`, `total`).
+- **Shipping Rule:** Free shipping for orders of ₹5,000 and above; otherwise a flat luxury delivery fee of ₹250.
+- All calculations computed strictly in `CartService`.
+
+### 10. Update Cart Item: `PUT /api/cart/update`
+- **Payload:** `{ "productId": 1, "quantity": 3 }`
+- **Behavior:** Updates quantity. A quantity of 0 removes the item. Rejects quantities above stock. Only changes items belonging to logged-in user.
+
+### 11. Remove Cart Item: `DELETE /api/cart/remove`
+- **Parameter/Payload:** `productId`
+- **Behavior:** Deletes product from logged-in user's cart.
+
+### 12. Cart Count: `GET /api/cart/count`
+- **Response:** `{ "count": 4 }` — sum of quantities in user's cart.
+
+---
+
 ## Frontend Architecture
 
-### Pages
+### Pages & Components
 - **Registration Page (`/register`)**: Username, email, password fields, "Sign Up" button, link to Login ("Already a user? Log in here").
 - **Login Page (`/login`)**: Username, password fields, "Sign In" button (with credentials), link to Register ("New user? Sign up here"). Role `ADMIN` routes to Admin Dashboard, `CUSTOMER` routes to Customer Home.
-- **Customer Home (`/`)**: Header, Logo, Cart Icon, Profile Dropdown (username, logout), Category Navigation, Product List, Footer.
+- **Customer Home (`/` & `/customerhome`)**: Header with Logo, dynamic Cart Icon badge, Profile Dropdown, Category Navigation tabs, Product List grid with ₹ prices and "Add to Cart" buttons, Footer.
+- **Cart Page (`/cart`)**: Item list with images, names, unit prices, `+` and `-` quantity buttons, item totals, delete icon. Right side: Order Summary card (subtotal, shipping, total products, total) and "Proceed to Checkout" button. If empty: empty cart message and "Continue Shopping" link to `/customerhome`.
 - **Admin Dashboard (`/admin`)**: Management view for admin users.
 
 ---
 
+## Coding Rules
+- The user always comes from the login token (`AuthenticationFilter`), never from request bodies or parameters.
+- All prices, subtotals, item totals, shipping charges, and final order totals are calculated on the backend.
+
+---
+
 ## Current Progress
-- ✅ Authentication done (Registration, Login, JWT, AuthFilter, Logout).
-- 🔧 Product Service in progress.
+- ✅ Authentication done
+- ✅ Product done
+- 🔧 Cart in progress
