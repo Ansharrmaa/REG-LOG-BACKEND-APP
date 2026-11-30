@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -35,6 +36,13 @@ public class AdminController {
     public ResponseEntity<Map<String, Object>> getDashboard() {
         Map<String, Object> stats = adminService.getDashboardStats();
         return ResponseEntity.ok(stats);
+    }
+
+    @GetMapping("/orders")
+    @Operation(summary = "List recent customer orders", description = "Returns recent confirmed, packed, shipped, delivered, or cancelled orders for fulfillment management.")
+    public ResponseEntity<ApiResponse> listRecentOrders() {
+        List<OrderResponse> orders = orderService.getRecentOrdersForAdmin();
+        return ResponseEntity.ok(ApiResponse.of("Orders retrieved successfully", orders));
     }
 
     @PutMapping("/orders/{orderNumber}/fulfillment")

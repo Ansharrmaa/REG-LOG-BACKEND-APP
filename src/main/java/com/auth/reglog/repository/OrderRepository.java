@@ -30,6 +30,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findOrdersWithItemsByUserAndStatuses(@Param("user") User user,
                                                      @Param("statuses") List<OrderStatus> statuses);
 
+    @Query("SELECT DISTINCT o FROM Order o " +
+           "LEFT JOIN FETCH o.items i " +
+           "LEFT JOIN FETCH i.product p " +
+           "WHERE o.status IN :statuses " +
+           "ORDER BY o.createdAt DESC")
+    List<Order> findAllOrdersWithItemsByStatuses(@Param("statuses") List<OrderStatus> statuses);
+
     @Query("SELECT COUNT(o) > 0 FROM Order o JOIN o.items oi " +
            "WHERE o.user = :user AND oi.product.id = :productId AND o.status IN :statuses")
     boolean hasUserPurchasedProduct(@Param("user") User user,

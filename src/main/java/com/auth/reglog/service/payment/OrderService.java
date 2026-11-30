@@ -167,6 +167,15 @@ public class OrderService {
         return toOrderResponse(saved);
     }
 
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getRecentOrdersForAdmin() {
+        return orderRepository.findAllOrdersWithItemsByStatuses(SUCCESSFUL_STATUSES)
+                .stream()
+                .limit(30)
+                .map(this::toOrderResponse)
+                .toList();
+    }
+
     public OrderResponse toOrderSummaryResponse(Order order) {
         OrderResponse dto = buildBaseOrderDto(order);
         dto.setItems(mapItems(order));
