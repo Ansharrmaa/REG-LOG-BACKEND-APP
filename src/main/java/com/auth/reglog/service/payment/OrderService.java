@@ -122,7 +122,8 @@ public class OrderService {
                         imageUrl,
                         i.getUnitPrice(),
                         i.getQuantity(),
-                        i.getItemTotal()
+                        i.getItemTotal(),
+                        i.getCustomizationNote()
                     );
                 })
                 .toList();

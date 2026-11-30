@@ -11,12 +11,19 @@ public class CartItemResponse {
     private int quantity;
     private BigDecimal itemTotal;
     private int stock;
+    private String customizationNote;
 
     public CartItemResponse() {
     }
 
     public CartItemResponse(Long productId, String name, String firstImageUrl,
                             BigDecimal unitPrice, int quantity, BigDecimal itemTotal, int stock) {
+        this(productId, name, firstImageUrl, unitPrice, quantity, itemTotal, stock, null);
+    }
+
+    public CartItemResponse(Long productId, String name, String firstImageUrl,
+                            BigDecimal unitPrice, int quantity, BigDecimal itemTotal, int stock,
+                            String customizationNote) {
         this.productId = productId;
         this.name = name;
         this.firstImageUrl = firstImageUrl;
@@ -24,6 +31,7 @@ public class CartItemResponse {
         this.quantity = quantity;
         this.itemTotal = itemTotal;
         this.stock = stock;
+        this.customizationNote = customizationNote;
     }
 
     public Long getProductId() {
@@ -80,5 +88,13 @@ public class CartItemResponse {
 
     public void setStock(int stock) {
         this.stock = stock;
+    }
+
+    public String getCustomizationNote() {
+        return customizationNote;
+    }
+
+    public void setCustomizationNote(String customizationNote) {
+        this.customizationNote = customizationNote;
     }
 }

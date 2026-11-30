@@ -34,6 +34,9 @@ public class CartItem {
     @Column(name = "quantity", nullable = false)
     private int quantity;
 
+    @Column(name = "customization_note", length = 500)
+    private String customizationNote;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -81,6 +84,14 @@ public class CartItem {
 
     public void setQuantity(int quantity) {
         this.quantity = quantity;
+    }
+
+    public String getCustomizationNote() {
+        return customizationNote;
+    }
+
+    public void setCustomizationNote(String customizationNote) {
+        this.customizationNote = customizationNote;
     }
 
     public Instant getCreatedAt() {

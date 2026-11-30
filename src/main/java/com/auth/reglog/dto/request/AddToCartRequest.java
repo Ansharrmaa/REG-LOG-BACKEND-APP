@@ -1,6 +1,7 @@
 package com.auth.reglog.dto.request;
 
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 public class AddToCartRequest {
 
@@ -8,6 +9,9 @@ public class AddToCartRequest {
     private Long productId;
 
     private Integer quantity = 1;
+
+    @Size(max = 500, message = "Customization note cannot exceed 500 characters")
+    private String customizationNote;
 
     public AddToCartRequest() {
     }
@@ -36,5 +40,13 @@ public class AddToCartRequest {
 
     public void setQuantity(Integer quantity) {
         this.quantity = quantity;
+    }
+
+    public String getCustomizationNote() {
+        return customizationNote;
+    }
+
+    public void setCustomizationNote(String customizationNote) {
+        this.customizationNote = customizationNote;
     }
 }

@@ -64,10 +64,21 @@ public class CartService {
      */
     @Transactional
     public CartResponse addToCart(User user, Long productId, int quantityToAdd) {
+        return addToCart(user, productId, quantityToAdd, null);
+    }
+
+    /**
+     * Add product to cart with explicit quantity and optional blouse stitching/tailoring note.
+     */
+    @Transactional
+    public CartResponse addToCart(User user, Long productId, int quantityToAdd, String customizationNote) {
         if (productId == null) {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Product ID must be provided");
         }
         int increment = quantityToAdd > 0 ? quantityToAdd : 1;
+        String normalizedNote = customizationNote != null && !customizationNote.isBlank()
+                ? customizationNote.trim().substring(0, Math.min(500, customizationNote.trim().length()))
+                : null;
 
         Product product = productRepository.findByIdAndDeletedFalse(productId)
                 .orElseThrow(() -> new AuthException(HttpStatus.BAD_REQUEST, "Product not found with ID: " + productId));
@@ -86,6 +97,9 @@ public class CartService {
                         "Cannot add more. Requested quantity (" + newQuantity + ") exceeds available stock (" + product.getStock() + ")");
             }
             item.setQuantity(newQuantity);
+            if (normalizedNote != null) {
+                item.setCustomizationNote(normalizedNote);
+            }
             cartItemRepository.save(item);
         } else {
             if (increment > product.getStock()) {
@@ -93,6 +107,7 @@ public class CartService {
                         "Cannot add more. Requested quantity (" + increment + ") exceeds available stock (" + product.getStock() + ")");
             }
             CartItem newItem = new CartItem(user, product, increment);
+            newItem.setCustomizationNote(normalizedNote);
             cartItemRepository.save(newItem);
         }
 
@@ -130,7 +145,8 @@ public class CartService {
                     unitPrice,
                     quantity,
                     itemTotal,
-                    product.getStock()
+                    product.getStock(),
+                    item.getCustomizationNote()
             ));
         }
 

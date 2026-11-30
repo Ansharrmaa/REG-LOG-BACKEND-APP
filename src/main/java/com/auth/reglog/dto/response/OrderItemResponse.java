@@ -12,11 +12,17 @@ public class OrderItemResponse {
     private int quantity;
     private BigDecimal lineTotal;
     private BigDecimal itemTotal;
+    private String customizationNote;
 
     public OrderItemResponse() {}
 
     public OrderItemResponse(Long productId, String productName, String description, String firstImageUrl,
                              BigDecimal unitPrice, int quantity, BigDecimal lineTotal) {
+        this(productId, productName, description, firstImageUrl, unitPrice, quantity, lineTotal, null);
+    }
+
+    public OrderItemResponse(Long productId, String productName, String description, String firstImageUrl,
+                             BigDecimal unitPrice, int quantity, BigDecimal lineTotal, String customizationNote) {
         this.productId = productId;
         this.productName = productName;
         this.description = description;
@@ -25,6 +31,7 @@ public class OrderItemResponse {
         this.quantity = quantity;
         this.lineTotal = lineTotal;
         this.itemTotal = lineTotal;
+        this.customizationNote = customizationNote;
     }
 
     public Long getProductId() { return productId; }
@@ -43,4 +50,6 @@ public class OrderItemResponse {
     public void setLineTotal(BigDecimal lineTotal) { this.lineTotal = lineTotal; }
     public BigDecimal getItemTotal() { return itemTotal; }
     public void setItemTotal(BigDecimal itemTotal) { this.itemTotal = itemTotal; }
+    public String getCustomizationNote() { return customizationNote; }
+    public void setCustomizationNote(String customizationNote) { this.customizationNote = customizationNote; }
 }

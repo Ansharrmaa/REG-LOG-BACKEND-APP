@@ -34,6 +34,9 @@ public class OrderItem {
     @Column(name = "item_total", nullable = false, precision = 12, scale = 2)
     private BigDecimal itemTotal;
 
+    @Column(name = "customization_note", length = 500)
+    private String customizationNote;
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 
@@ -57,4 +60,7 @@ public class OrderItem {
 
     public BigDecimal getItemTotal() { return itemTotal; }
     public void setItemTotal(BigDecimal itemTotal) { this.itemTotal = itemTotal; }
+
+    public String getCustomizationNote() { return customizationNote; }
+    public void setCustomizationNote(String customizationNote) { this.customizationNote = customizationNote; }
 }

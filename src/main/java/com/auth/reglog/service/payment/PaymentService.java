@@ -127,6 +127,7 @@ public class PaymentService {
             oi.setUnitPrice(product.getPrice());
             oi.setQuantity(qty);
             oi.setItemTotal(itemTotal);
+            oi.setCustomizationNote(cartItem.getCustomizationNote());
             if (product.getImages() != null && !product.getImages().isEmpty()) {
                 oi.setFirstImageUrl(product.getImages().get(0).getImageUrl());
             }

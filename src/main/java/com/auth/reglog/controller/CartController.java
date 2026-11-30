@@ -45,12 +45,13 @@ public class CartController {
         User user = getAuthenticatedUser(request);
         Long productId = requestBody != null ? requestBody.getProductId() : queryProductId;
         int quantity = requestBody != null && requestBody.getQuantity() != null ? requestBody.getQuantity() : 1;
+        String customizationNote = requestBody != null ? requestBody.getCustomizationNote() : null;
 
         if (productId == null) {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Product ID is required");
         }
 
-        CartResponse cart = cartService.addToCart(user, productId, quantity);
+        CartResponse cart = cartService.addToCart(user, productId, quantity, customizationNote);
         return ResponseEntity.ok(ApiResponse.of("Product added to cart successfully", cart));
     }
 
