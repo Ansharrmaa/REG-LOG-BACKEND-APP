@@ -1,0 +1,26 @@
+# Production profile (enforces externalized secrets, HTTPS cookies, and strict schema validation)
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+
+  flyway:
+    enabled: true
+    validate-on-migrate: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    cookie-secure: ${COOKIE_SECURE:true}
+
+  admin:
+    password: ${ADMIN_PASSWORD}
+
+logging:
+  level:
+    org.springframework.security: WARN

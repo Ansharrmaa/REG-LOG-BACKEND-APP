@@ -6,6 +6,7 @@ import com.auth.reglog.dto.request.RegisterRequest;
 import com.auth.reglog.dto.response.UserResponse;
 import com.auth.reglog.exception.DuplicateResourceException;
 import com.auth.reglog.repository.AuthSessionRepository;
+import com.auth.reglog.repository.TokenRepository;
 import com.auth.reglog.repository.UserRepository;
 import com.auth.reglog.security.JwtAuthenticationFilter;
 import com.auth.reglog.security.JwtTokenProvider;
@@ -76,6 +77,9 @@ class AuthControllerTest {
 
     @MockBean
     private AuthSessionRepository authSessionRepository;
+
+    @MockBean
+    private TokenRepository tokenRepository;
 
     // ============================================================
     // REGISTRATION TESTS

@@ -145,13 +145,17 @@ public class AuthenticationFilter extends OncePerRequestFilter {
                (path.equals("/api/products") ||
                 path.startsWith("/api/products/") ||
                 path.equals("/api/categories") ||
-                path.equals("/api/addresses/serviceability"));
+                path.equals("/api/addresses/serviceability") ||
+                path.startsWith("/uploads/"));
     }
 
     private boolean isWhitelisted(String path) {
         return path.equals("/api/users/register") ||
                path.equals("/api/auth/login") ||
-               (path.startsWith("/api/v1/auth/") && !path.equals("/api/v1/auth/change-password")) ||
+               (path.startsWith("/api/v1/auth/")
+                       && !path.equals("/api/v1/auth/change-password")
+                       && !path.equals("/api/v1/auth/me")
+                       && !path.equals("/api/v1/auth/logout")) ||
                path.startsWith("/api/payments/webhook/") ||
                path.startsWith("/swagger-ui") ||
                path.startsWith("/api-docs") ||

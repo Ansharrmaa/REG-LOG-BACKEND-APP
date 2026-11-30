@@ -1,6 +1,7 @@
 package com.auth.reglog.adminservices;
 
 import com.auth.reglog.dto.request.AdminAddProductRequest;
+import com.auth.reglog.dto.request.AdminUpdateProductRequest;
 import com.auth.reglog.dto.response.ProductResponse;
 import com.auth.reglog.entity.Category;
 import com.auth.reglog.entity.Product;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -60,15 +62,91 @@ public class AdminProductService {
 
         Product saved = productRepository.save(product);
 
+        return toProductResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> listActiveProducts() {
+        return productRepository.findByDeletedFalseOrderByIdDesc()
+                .stream()
+                .map(this::toProductResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getLowStockProducts(int threshold) {
+        int safeThreshold = Math.max(0, threshold);
+        return productRepository.findByDeletedFalseAndStockLessThanEqualOrderByStockAsc(safeThreshold)
+                .stream()
+                .map(this::toProductResponse)
+                .toList();
+    }
+
+    @Transactional
+    public ProductResponse updateProduct(Long productId, AdminUpdateProductRequest req) {
+        if (productId == null || productId <= 0) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Valid product ID is required");
+        }
+        Product product = productRepository.findByIdAndDeletedFalse(productId)
+                .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Product not found with ID: " + productId));
+
+        if (req.getPrice() == null || req.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Price must be greater than zero");
+        }
+        if (req.getStock() == null || req.getStock() < 0) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Stock cannot be negative");
+        }
+
+        product.setName(req.getName().trim());
+        product.setDescription(req.getDescription().trim());
+        product.setPrice(req.getPrice());
+        product.setStock(req.getStock());
+
+        if (req.getCategoryId() != null || (req.getCategory() != null && !req.getCategory().isBlank())) {
+            product.setCategory(resolveCategory(req.getCategoryId(), req.getCategory()));
+        }
+
+        List<String> incomingUrls = new ArrayList<>();
+        if (req.getImageUrls() != null) {
+            for (String u : req.getImageUrls()) {
+                if (u != null && !u.isBlank()) {
+                    incomingUrls.add(u.trim());
+                }
+            }
+        } else if (req.getImageUrl() != null && !req.getImageUrl().isBlank()) {
+            incomingUrls.add(req.getImageUrl().trim());
+        }
+
+        if (!incomingUrls.isEmpty()) {
+            product.getImages().clear();
+            for (String url : incomingUrls) {
+                ProductImage img = new ProductImage();
+                img.setProduct(product);
+                img.setImageUrl(url);
+                product.getImages().add(img);
+            }
+        }
+
+        Product saved = productRepository.save(product);
+        return toProductResponse(saved);
+    }
+
+    private ProductResponse toProductResponse(Product p) {
+        List<String> urls = p.getImages() == null
+                ? List.of()
+                : p.getImages().stream()
+                        .map(ProductImage::getImageUrl)
+                        .filter(u -> u != null && !u.isBlank())
+                        .toList();
         return new ProductResponse(
-            saved.getId(),
-            saved.getName(),
-            saved.getDescription(),
-            saved.getPrice(),
-            saved.getStock(),
-            saved.getCategory().getName(),
-            saved.getCategory().getId(),
-            List.of(req.getImageUrl().trim())
+                p.getId(),
+                p.getName(),
+                p.getDescription(),
+                p.getPrice(),
+                p.getStock(),
+                p.getCategory() != null ? p.getCategory().getName() : "",
+                p.getCategory() != null ? p.getCategory().getId() : null,
+                urls
         );
     }
 

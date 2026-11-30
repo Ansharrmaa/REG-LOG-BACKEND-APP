@@ -15,6 +15,10 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByDeletedFalse();
 
+    List<Product> findByDeletedFalseOrderByIdDesc();
+
+    List<Product> findByDeletedFalseAndStockLessThanEqualOrderByStockAsc(int threshold);
+
     List<Product> findByCategoryIdAndDeletedFalse(Long categoryId);
 
     @Query("SELECT p FROM Product p WHERE p.deleted = false AND LOWER(p.category.name) = LOWER(:categoryName)")

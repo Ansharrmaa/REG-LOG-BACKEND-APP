@@ -1,0 +1,22 @@
+# Development profile (local workstation defaults; never use in production)
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/ecommerce_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
+    username: ${SPRING_DATASOURCE_USERNAME:root}
+    password: ${SPRING_DATASOURCE_PASSWORD:Ansh87624@}
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dGVzdFNlY3JldEtleUZvclRlc3RpbmdQdXJwb3Nlc09ubHkxMjM0NTY3ODkwMTIzNDU2Nzg5MDEyMzQ1Njc4OTA=}
+    cookie-secure: ${COOKIE_SECURE:false}
+
+  admin:
+    password: ${ADMIN_PASSWORD:Admin@123}
+
+logging:
+  level:
+    org.springframework.security: DEBUG
