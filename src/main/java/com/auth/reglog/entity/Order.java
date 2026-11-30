@@ -46,6 +46,22 @@ public class Order {
     @Column(nullable = false, length = 30)
     private OrderStatus status = OrderStatus.PAYMENT_PENDING;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fulfillment_status", length = 30)
+    private FulfillmentStatus fulfillmentStatus = FulfillmentStatus.CONFIRMED;
+
+    @Column(name = "packed_at")
+    private Instant packedAt;
+
+    @Column(name = "shipped_at")
+    private Instant shippedAt;
+
+    @Column(name = "delivered_at")
+    private Instant deliveredAt;
+
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
     // Shipping address snapshot
     @Column(name = "shipping_name", nullable = false, length = 120)
     private String shippingName;
@@ -136,6 +152,21 @@ public class Order {
 
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
+
+    public FulfillmentStatus getFulfillmentStatus() { return fulfillmentStatus; }
+    public void setFulfillmentStatus(FulfillmentStatus fulfillmentStatus) { this.fulfillmentStatus = fulfillmentStatus; }
+
+    public Instant getPackedAt() { return packedAt; }
+    public void setPackedAt(Instant packedAt) { this.packedAt = packedAt; }
+
+    public Instant getShippedAt() { return shippedAt; }
+    public void setShippedAt(Instant shippedAt) { this.shippedAt = shippedAt; }
+
+    public Instant getDeliveredAt() { return deliveredAt; }
+    public void setDeliveredAt(Instant deliveredAt) { this.deliveredAt = deliveredAt; }
+
+    public Instant getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
 
     public String getShippingName() { return shippingName; }
     public void setShippingName(String shippingName) { this.shippingName = shippingName; }

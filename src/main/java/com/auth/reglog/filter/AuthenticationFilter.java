@@ -142,7 +142,10 @@ public class AuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isPublicCatalogRead(HttpServletRequest request, String path) {
         return "GET".equalsIgnoreCase(request.getMethod()) &&
-               (path.equals("/api/products") || path.startsWith("/api/products/") || path.equals("/api/categories"));
+               (path.equals("/api/products") ||
+                path.startsWith("/api/products/") ||
+                path.equals("/api/categories") ||
+                path.equals("/api/addresses/serviceability"));
     }
 
     private boolean isWhitelisted(String path) {

@@ -1,5 +1,6 @@
 package com.auth.reglog.dto.response;
 
+import com.auth.reglog.entity.FulfillmentStatus;
 import com.auth.reglog.entity.OrderStatus;
 
 import java.math.BigDecimal;
@@ -12,6 +13,12 @@ public class OrderResponse {
     private String orderNumber;
     private Instant date;
     private OrderStatus status;
+    private FulfillmentStatus fulfillmentStatus;
+    private boolean cancellable;
+    private Instant packedAt;
+    private Instant shippedAt;
+    private Instant deliveredAt;
+    private Instant cancelledAt;
     private BigDecimal subtotal;
     private BigDecimal shippingFee;
     private String couponCode;
@@ -44,6 +51,18 @@ public class OrderResponse {
     public void setDate(Instant date) { this.date = date; }
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
+    public FulfillmentStatus getFulfillmentStatus() { return fulfillmentStatus; }
+    public void setFulfillmentStatus(FulfillmentStatus fulfillmentStatus) { this.fulfillmentStatus = fulfillmentStatus; }
+    public boolean isCancellable() { return cancellable; }
+    public void setCancellable(boolean cancellable) { this.cancellable = cancellable; }
+    public Instant getPackedAt() { return packedAt; }
+    public void setPackedAt(Instant packedAt) { this.packedAt = packedAt; }
+    public Instant getShippedAt() { return shippedAt; }
+    public void setShippedAt(Instant shippedAt) { this.shippedAt = shippedAt; }
+    public Instant getDeliveredAt() { return deliveredAt; }
+    public void setDeliveredAt(Instant deliveredAt) { this.deliveredAt = deliveredAt; }
+    public Instant getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(Instant cancelledAt) { this.cancelledAt = cancelledAt; }
     public BigDecimal getSubtotal() { return subtotal; }
     public void setSubtotal(BigDecimal subtotal) { this.subtotal = subtotal; }
     public BigDecimal getShippingFee() { return shippingFee; }

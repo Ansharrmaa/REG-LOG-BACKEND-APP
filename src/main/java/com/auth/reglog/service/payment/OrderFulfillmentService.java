@@ -6,6 +6,7 @@ import com.auth.reglog.repository.CartItemRepository;
 import com.auth.reglog.repository.OrderRepository;
 import com.auth.reglog.repository.PaymentRepository;
 import com.auth.reglog.repository.ProductRepository;
+import com.auth.reglog.service.EmailService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -28,15 +29,18 @@ public class OrderFulfillmentService {
     private final PaymentRepository paymentRepository;
     private final ProductRepository productRepository;
     private final CartItemRepository cartItemRepository;
+    private final EmailService emailService;
 
     public OrderFulfillmentService(OrderRepository orderRepository,
                                    PaymentRepository paymentRepository,
                                    ProductRepository productRepository,
-                                   CartItemRepository cartItemRepository) {
+                                   CartItemRepository cartItemRepository,
+                                   EmailService emailService) {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
         this.productRepository = productRepository;
         this.cartItemRepository = cartItemRepository;
+        this.emailService = emailService;
     }
 
     /**
@@ -74,6 +78,7 @@ public class OrderFulfillmentService {
             payment.setStatus(PaymentStatus.SUCCESS);
         }
         order.setStatus(OrderStatus.SUCCESS);
+        order.setFulfillmentStatus(FulfillmentStatus.CONFIRMED);
 
         if (providerPaymentId != null && !providerPaymentId.isBlank()) {
             payment.setProviderPaymentId(providerPaymentId);
@@ -85,6 +90,8 @@ public class OrderFulfillmentService {
 
         // Cart is cleared ONLY once payment succeeds or COD order is placed
         cartItemRepository.deleteAllByUserId(order.getUser().getId());
+
+        emailService.sendOrderConfirmationEmail(savedOrder);
 
         log.info("Order {} finalized successfully via {} (Status: {})",
                 order.getOrderNumber(), payment.getProvider(), savedOrder.getStatus());

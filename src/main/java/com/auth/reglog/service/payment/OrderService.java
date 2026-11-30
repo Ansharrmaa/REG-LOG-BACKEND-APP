@@ -4,32 +4,44 @@ import com.auth.reglog.dto.response.OrderItemResponse;
 import com.auth.reglog.dto.response.OrderResponse;
 import com.auth.reglog.dto.response.OrdersListResponse;
 import com.auth.reglog.dto.response.PaymentAttemptResponse;
+import com.auth.reglog.entity.FulfillmentStatus;
 import com.auth.reglog.entity.Order;
+import com.auth.reglog.entity.OrderItem;
 import com.auth.reglog.entity.OrderStatus;
 import com.auth.reglog.entity.Payment;
 import com.auth.reglog.entity.User;
 import com.auth.reglog.exception.PaymentException;
 import com.auth.reglog.repository.OrderRepository;
 import com.auth.reglog.repository.PaymentRepository;
+import com.auth.reglog.repository.ProductRepository;
+import com.auth.reglog.service.EmailService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 
 @Service
 public class OrderService {
 
     private static final List<OrderStatus> SUCCESSFUL_STATUSES = List.of(
-        OrderStatus.SUCCESS, OrderStatus.PAID, OrderStatus.CONFIRMED
+        OrderStatus.SUCCESS, OrderStatus.PAID, OrderStatus.CONFIRMED, OrderStatus.CANCELLED
     );
 
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final ProductRepository productRepository;
+    private final EmailService emailService;
 
-    public OrderService(OrderRepository orderRepository, PaymentRepository paymentRepository) {
+    public OrderService(OrderRepository orderRepository,
+                        PaymentRepository paymentRepository,
+                        ProductRepository productRepository,
+                        EmailService emailService) {
         this.orderRepository = orderRepository;
         this.paymentRepository = paymentRepository;
+        this.productRepository = productRepository;
+        this.emailService = emailService;
     }
 
     /**
@@ -57,6 +69,104 @@ public class OrderService {
         return toOrderResponse(order);
     }
 
+    @Transactional
+    public OrderResponse cancelOrder(User user, String orderNumber) {
+        Order order = orderRepository.findByOrderNumberAndUser(orderNumber, user)
+                .orElseThrow(() -> new PaymentException(
+                        HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found: " + orderNumber, false, "VIEW_ORDERS"
+                ));
+
+        FulfillmentStatus stage = order.getFulfillmentStatus() != null
+                ? order.getFulfillmentStatus()
+                : FulfillmentStatus.CONFIRMED;
+
+        if (order.getStatus() == OrderStatus.CANCELLED || stage == FulfillmentStatus.CANCELLED) {
+            throw new PaymentException(
+                    HttpStatus.BAD_REQUEST, "ALREADY_CANCELLED", "Order #" + orderNumber + " is already cancelled.", false, "VIEW_ORDERS"
+            );
+        }
+
+        if (stage == FulfillmentStatus.SHIPPED || stage == FulfillmentStatus.DELIVERED) {
+            throw new PaymentException(
+                    HttpStatus.BAD_REQUEST,
+                    "CANCELLATION_WINDOW_CLOSED",
+                    "Order #" + orderNumber + " has already been " + stage.name().toLowerCase() + " and cannot be cancelled online.",
+                    false,
+                    "CONTACT_SUPPORT"
+            );
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setFulfillmentStatus(FulfillmentStatus.CANCELLED);
+        order.setCancelledAt(Instant.now());
+
+        for (OrderItem item : order.getItems()) {
+            if (item.getProduct() != null) {
+                productRepository.restoreStockAtomically(item.getProduct().getId(), item.getQuantity());
+            }
+        }
+
+        Order saved = orderRepository.save(order);
+        emailService.sendOrderStatusUpdateEmail(
+                saved,
+                "Order Cancelled",
+                "Your order #" + saved.getOrderNumber() + " has been cancelled upon your request. Any online payment is queued for automatic refund."
+        );
+        return toOrderResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public Order getOrderForInvoice(User user, String orderNumber) {
+        Order order = orderRepository.findByOrderNumberAndUser(orderNumber, user)
+                .orElseThrow(() -> new PaymentException(
+                        HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found: " + orderNumber, false, "VIEW_ORDERS"
+                ));
+        if (order.getStatus() == OrderStatus.PAYMENT_PENDING || order.getStatus() == OrderStatus.PAYMENT_FAILED) {
+            throw new PaymentException(
+                    HttpStatus.BAD_REQUEST, "INVOICE_UNAVAILABLE", "Tax invoice is generated after payment confirmation.", false, "COMPLETE_PAYMENT"
+            );
+        }
+        return order;
+    }
+
+    @Transactional
+    public OrderResponse updateFulfillmentStatus(String orderNumber, FulfillmentStatus target) {
+        Order order = orderRepository.findByOrderNumber(orderNumber)
+                .orElseThrow(() -> new PaymentException(
+                        HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found: " + orderNumber, false, "VIEW_ORDERS"
+                ));
+
+        order.setFulfillmentStatus(target);
+        Instant now = Instant.now();
+        switch (target) {
+            case PACKED -> {
+                if (order.getPackedAt() == null) order.setPackedAt(now);
+            }
+            case SHIPPED -> {
+                if (order.getPackedAt() == null) order.setPackedAt(now);
+                if (order.getShippedAt() == null) order.setShippedAt(now);
+            }
+            case DELIVERED -> {
+                if (order.getPackedAt() == null) order.setPackedAt(now);
+                if (order.getShippedAt() == null) order.setShippedAt(now);
+                if (order.getDeliveredAt() == null) order.setDeliveredAt(now);
+            }
+            case CANCELLED -> {
+                order.setStatus(OrderStatus.CANCELLED);
+                if (order.getCancelledAt() == null) order.setCancelledAt(now);
+            }
+            default -> {}
+        }
+
+        Order saved = orderRepository.save(order);
+        emailService.sendOrderStatusUpdateEmail(
+                saved,
+                "Shipment Update: " + target.name(),
+                "Your Siya Vastra order #" + saved.getOrderNumber() + " is now " + target.name() + "."
+        );
+        return toOrderResponse(saved);
+    }
+
     public OrderResponse toOrderSummaryResponse(Order order) {
         OrderResponse dto = buildBaseOrderDto(order);
         dto.setItems(mapItems(order));
@@ -82,6 +192,20 @@ public class OrderService {
         dto.setOrderNumber(order.getOrderNumber());
         dto.setDate(order.getCreatedAt());
         dto.setStatus(order.getStatus());
+        FulfillmentStatus effectiveFulfillment = order.getFulfillmentStatus();
+        if (effectiveFulfillment == null) {
+            effectiveFulfillment = order.getStatus() == OrderStatus.CANCELLED
+                    ? FulfillmentStatus.CANCELLED
+                    : FulfillmentStatus.CONFIRMED;
+        }
+        dto.setFulfillmentStatus(effectiveFulfillment);
+        boolean canCancel = order.getStatus() != OrderStatus.CANCELLED
+                && (effectiveFulfillment == FulfillmentStatus.CONFIRMED || effectiveFulfillment == FulfillmentStatus.PACKED);
+        dto.setCancellable(canCancel);
+        dto.setPackedAt(order.getPackedAt());
+        dto.setShippedAt(order.getShippedAt());
+        dto.setDeliveredAt(order.getDeliveredAt());
+        dto.setCancelledAt(order.getCancelledAt());
         dto.setSubtotal(order.getSubtotal());
         dto.setShippingFee(order.getShippingFee());
         dto.setCouponCode(order.getCouponCode());
