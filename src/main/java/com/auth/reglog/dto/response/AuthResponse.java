@@ -8,8 +8,12 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class AuthResponse {
 
+    private Long id;
     private String username;
     private String role;
+    private String email;
+    private String fullName;
+    private String mobileNumber;
     private String message;
 
     public AuthResponse() {
@@ -25,6 +29,27 @@ public class AuthResponse {
         this.role = role;
         this.message = message;
     }
+
+    public AuthResponse(Long id, String username, String role, String email, String fullName, String mobileNumber) {
+        this.id = id;
+        this.username = username;
+        this.role = role;
+        this.email = email;
+        this.fullName = fullName;
+        this.mobileNumber = mobileNumber;
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getFullName() { return fullName; }
+    public void setFullName(String fullName) { this.fullName = fullName; }
+
+    public String getMobileNumber() { return mobileNumber; }
+    public void setMobileNumber(String mobileNumber) { this.mobileNumber = mobileNumber; }
 
     public String getUsername() {
         return username;

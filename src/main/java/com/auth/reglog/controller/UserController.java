@@ -43,12 +43,19 @@ public class UserController {
      * Returns current user's username and role.
      */
     @GetMapping("/me")
-    @Operation(summary = "Get current user", description = "Returns the authenticated user's username and role")
+    @Operation(summary = "Get current user", description = "Returns the authenticated user's safe profile details")
     public ResponseEntity<AuthResponse> getCurrentUser(HttpServletRequest request) {
         User user = (User) request.getAttribute("currentUser");
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok(new AuthResponse(user.getUsername(), user.getRole().name()));
+        return ResponseEntity.ok(new AuthResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getRole().name(),
+                user.getEmail(),
+                user.getFullName(),
+                user.getMobileNumber()
+        ));
     }
 }

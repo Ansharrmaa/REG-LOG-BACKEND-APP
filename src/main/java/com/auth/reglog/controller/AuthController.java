@@ -52,7 +52,14 @@ public class AuthController {
                       "The browser also receives the XSRF-TOKEN cookie. " +
                       "Submit the token value in the X-XSRF-TOKEN header on mutating requests."
     )
-    public ResponseEntity<Map<String, String>> csrf(CsrfToken csrfToken) {
+    public ResponseEntity<Map<String, String>> csrf(@org.springframework.lang.Nullable CsrfToken csrfToken) {
+        if (csrfToken == null) {
+            return ResponseEntity.ok(Map.of(
+                "token", "",
+                "headerName", "X-XSRF-TOKEN",
+                "parameterName", "_csrf"
+            ));
+        }
         // Accessing csrfToken.getToken() triggers lazy initialization
         return ResponseEntity.ok(Map.of(
             "token", csrfToken.getToken(),

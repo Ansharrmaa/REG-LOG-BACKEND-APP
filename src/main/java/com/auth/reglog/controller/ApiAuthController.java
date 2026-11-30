@@ -1,6 +1,8 @@
 package com.auth.reglog.controller;
 
+import com.auth.reglog.dto.request.ChangePasswordRequest;
 import com.auth.reglog.dto.request.UserLoginRequest;
+import com.auth.reglog.dto.response.ApiResponse;
 import com.auth.reglog.dto.response.AuthResponse;
 import com.auth.reglog.entity.Role;
 import com.auth.reglog.entity.Token;
@@ -107,7 +109,14 @@ public class ApiAuthController {
         // Send HttpOnly cookie named authToken
         cookieUtil.addAuthCookie(response, tokenStr, 3600);
 
-        return ResponseEntity.ok(new AuthResponse(user.getUsername(), roleStr));
+        return ResponseEntity.ok(new AuthResponse(
+                user.getId(),
+                user.getUsername(),
+                roleStr,
+                user.getEmail(),
+                user.getFullName(),
+                user.getMobileNumber()
+        ));
     }
 
     /**
@@ -137,5 +146,45 @@ public class ApiAuthController {
 
         cookieUtil.clearAuthCookie(response);
         return ResponseEntity.ok(Map.of("message", "Logged out successfully"));
+    }
+
+    /**
+     * Change Password API:
+     * Verifies current password for the authenticated user, hashes and saves new password,
+     * revokes all active JWT sessions, and clears the authToken cookie.
+     */
+    @PostMapping("/change-password")
+    @Operation(summary = "Change password", description = "Changes authenticated user's password and revokes sessions")
+    @Transactional
+    public ResponseEntity<?> changePassword(
+            @Valid @RequestBody ChangePasswordRequest request,
+            HttpServletRequest servletRequest,
+            HttpServletResponse response
+    ) {
+        Object attr = servletRequest.getAttribute("currentUser");
+        if (!(attr instanceof User currentUser)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Authentication required"));
+        }
+
+        User user = userRepository.findById(currentUser.getId()).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "User session not found"));
+        }
+
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(Map.of("message", "Current password is incorrect"));
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        // Revoke all active sessions so old tokens can no longer be used
+        tokenRepository.deleteByUser(user);
+        cookieUtil.clearAuthCookie(response);
+
+        return ResponseEntity.ok(ApiResponse.of("Password changed successfully. Please login again."));
     }
 }

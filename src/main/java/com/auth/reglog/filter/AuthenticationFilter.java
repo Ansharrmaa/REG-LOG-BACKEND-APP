@@ -71,37 +71,32 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         }
 
         String path = request.getRequestURI();
-        org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).info("===> AuthFilter processing path: {}, method: {}", path, request.getMethod());
+        boolean publicCatalogRead = isPublicCatalogRead(request, path);
 
         // 2. Allow whitelisted endpoints without a token
         if (isWhitelisted(path)) {
-            org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).info("===> Path {} is whitelisted, skipping auth", path);
             filterChain.doFilter(request, response);
             return;
         }
 
         // 3. Read authToken cookie
-        java.util.Enumeration<String> headerNames = request.getHeaderNames();
-        StringBuilder sb = new StringBuilder();
-        while (headerNames.hasMoreElements()) {
-            String h = headerNames.nextElement();
-            sb.append(h).append("=").append(request.getHeader(h)).append(" | ");
-        }
-        org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).info("===> Headers received: {}", sb.toString());
-        org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).info("===> Cookies count: {}", (request.getCookies() != null ? request.getCookies().length : "null"));
-
         String token = extractAuthToken(request);
-        org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).info("===> Extracted token: {}", (token != null ? token.substring(0, Math.min(15, token.length())) + "..." : "NULL"));
 
         if (token == null || token.isBlank()) {
-            org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).warn("===> Token is NULL or blank for path {}", path);
+            if (publicCatalogRead) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             sendJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "Authentication required");
             return;
         }
 
         // Check JWT validity & expiration
         if (!jwtTokenProvider.validateToken(token)) {
-            org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).warn("===> JWT validation failed for token");
+            if (publicCatalogRead) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             sendJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
             return;
         }
@@ -109,7 +104,10 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         // Check if token exists in tokens table and has not expired
         Optional<Token> tokenOpt = tokenRepository.findByToken(token);
         if (tokenOpt.isEmpty() || tokenOpt.get().getExpiryTime().isBefore(Instant.now())) {
-            org.slf4j.LoggerFactory.getLogger(AuthenticationFilter.class).warn("===> Token not found in DB or expired. Found: {}", tokenOpt.isPresent());
+            if (publicCatalogRead) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             sendJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid or expired token");
             return;
         }
@@ -142,10 +140,15 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
+    private boolean isPublicCatalogRead(HttpServletRequest request, String path) {
+        return "GET".equalsIgnoreCase(request.getMethod()) &&
+               (path.equals("/api/products") || path.equals("/api/categories"));
+    }
+
     private boolean isWhitelisted(String path) {
         return path.equals("/api/users/register") ||
                path.equals("/api/auth/login") ||
-               path.startsWith("/api/v1/auth/") ||
+               (path.startsWith("/api/v1/auth/") && !path.equals("/api/v1/auth/change-password")) ||
                path.startsWith("/api/payments/webhook/") ||
                path.startsWith("/swagger-ui") ||
                path.startsWith("/api-docs") ||
