@@ -20,6 +20,9 @@ public class InitiatePaymentRequest {
     /** Optional frontend return URL for redirect/modal flows like Cashfree. */
     private String returnUrl;
 
+    /** Optional Privé / festive promo coupon code (validated & computed strictly on backend). */
+    private String couponCode;
+
     public PaymentProvider getProvider() { return provider; }
     public void setProvider(PaymentProvider provider) { this.provider = provider; }
     public String getIdempotencyKey() { return idempotencyKey; }
@@ -28,4 +31,6 @@ public class InitiatePaymentRequest {
     public void setShippingAddress(ShippingAddressRequest shippingAddress) { this.shippingAddress = shippingAddress; }
     public String getReturnUrl() { return returnUrl; }
     public void setReturnUrl(String returnUrl) { this.returnUrl = returnUrl; }
+    public String getCouponCode() { return couponCode; }
+    public void setCouponCode(String couponCode) { this.couponCode = couponCode; }
 }

@@ -84,6 +84,8 @@ public class OrderService {
         dto.setStatus(order.getStatus());
         dto.setSubtotal(order.getSubtotal());
         dto.setShippingFee(order.getShippingFee());
+        dto.setCouponCode(order.getCouponCode());
+        dto.setDiscountAmount(order.getDiscountAmount() != null ? order.getDiscountAmount() : java.math.BigDecimal.ZERO);
         dto.setTotalAmount(order.getTotalAmount());
         dto.setCurrency(order.getCurrency());
 

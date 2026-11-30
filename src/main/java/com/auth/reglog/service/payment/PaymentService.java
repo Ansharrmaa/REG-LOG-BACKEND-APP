@@ -11,6 +11,7 @@ import com.auth.reglog.repository.CartItemRepository;
 import com.auth.reglog.repository.OrderRepository;
 import com.auth.reglog.repository.PaymentRepository;
 import com.auth.reglog.service.CartService;
+import com.auth.reglog.service.CouponService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -41,6 +42,7 @@ public class PaymentService {
     private final CartItemRepository cartItemRepository;
     private final OrderFulfillmentService fulfillmentService;
     private final OrderService orderService;
+    private final CouponService couponService;
 
     public PaymentService(PaymentProperties properties,
                           PaymentGatewayFactory gatewayFactory,
@@ -48,7 +50,8 @@ public class PaymentService {
                           PaymentRepository paymentRepository,
                           CartItemRepository cartItemRepository,
                           OrderFulfillmentService fulfillmentService,
-                          OrderService orderService) {
+                          OrderService orderService,
+                          CouponService couponService) {
         this.properties = properties;
         this.gatewayFactory = gatewayFactory;
         this.orderRepository = orderRepository;
@@ -56,6 +59,7 @@ public class PaymentService {
         this.cartItemRepository = cartItemRepository;
         this.fulfillmentService = fulfillmentService;
         this.orderService = orderService;
+        this.couponService = couponService;
     }
 
     public List<PaymentProviderInfoResponse> getEnabledProviders() {
@@ -135,9 +139,18 @@ public class PaymentService {
         }
 
         BigDecimal shippingFee = CartService.calculateShipping(subtotal);
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        String appliedCouponCode = null;
+        if (request.getCouponCode() != null && !request.getCouponCode().isBlank()) {
+            CouponService.CouponEvaluation couponEval = couponService.evaluateCoupon(request.getCouponCode(), subtotal);
+            discountAmount = couponEval.discountAmount();
+            appliedCouponCode = couponEval.code();
+        }
         order.setSubtotal(subtotal);
         order.setShippingFee(shippingFee);
-        order.setTotalAmount(subtotal.add(shippingFee));
+        order.setCouponCode(appliedCouponCode);
+        order.setDiscountAmount(discountAmount);
+        order.setTotalAmount(subtotal.subtract(discountAmount).max(BigDecimal.ZERO).add(shippingFee));
 
         // Verify gateway is enabled & ready before persisting order
         PaymentGateway gateway = gatewayFactory.getGateway(request.getProvider());

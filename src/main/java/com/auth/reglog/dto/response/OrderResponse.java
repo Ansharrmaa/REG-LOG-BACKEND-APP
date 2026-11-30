@@ -14,6 +14,8 @@ public class OrderResponse {
     private OrderStatus status;
     private BigDecimal subtotal;
     private BigDecimal shippingFee;
+    private String couponCode;
+    private BigDecimal discountAmount;
     private BigDecimal totalAmount;
     private String currency;
 
@@ -46,6 +48,10 @@ public class OrderResponse {
     public void setSubtotal(BigDecimal subtotal) { this.subtotal = subtotal; }
     public BigDecimal getShippingFee() { return shippingFee; }
     public void setShippingFee(BigDecimal shippingFee) { this.shippingFee = shippingFee; }
+    public String getCouponCode() { return couponCode; }
+    public void setCouponCode(String couponCode) { this.couponCode = couponCode; }
+    public BigDecimal getDiscountAmount() { return discountAmount; }
+    public void setDiscountAmount(BigDecimal discountAmount) { this.discountAmount = discountAmount; }
     public BigDecimal getTotalAmount() { return totalAmount; }
     public void setTotalAmount(BigDecimal totalAmount) { this.totalAmount = totalAmount; }
     public String getCurrency() { return currency; }

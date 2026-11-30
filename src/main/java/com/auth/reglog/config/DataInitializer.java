@@ -1,11 +1,13 @@
 package com.auth.reglog.config;
 
 import com.auth.reglog.entity.Category;
+import com.auth.reglog.entity.Coupon;
 import com.auth.reglog.entity.Product;
 import com.auth.reglog.entity.ProductImage;
 import com.auth.reglog.entity.Role;
 import com.auth.reglog.entity.User;
 import com.auth.reglog.repository.CategoryRepository;
+import com.auth.reglog.repository.CouponRepository;
 import com.auth.reglog.repository.ProductRepository;
 import com.auth.reglog.repository.UserRepository;
 import org.slf4j.Logger;
@@ -32,6 +34,7 @@ public class DataInitializer implements CommandLineRunner {
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final CouponRepository couponRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${app.admin.username:admin}")
@@ -46,10 +49,12 @@ public class DataInitializer implements CommandLineRunner {
     public DataInitializer(CategoryRepository categoryRepository,
                            ProductRepository productRepository,
                            UserRepository userRepository,
+                           CouponRepository couponRepository,
                            PasswordEncoder passwordEncoder) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
+        this.couponRepository = couponRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -57,6 +62,7 @@ public class DataInitializer implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         seedDefaultAdminIfMissing();
+        seedDefaultCouponsIfMissing();
 
         if (categoryRepository.count() > 0) {
             log.info("Categories already exist (count: {}). Checking curated saree catalog...", categoryRepository.count());
@@ -207,6 +213,45 @@ public class DataInitializer implements CommandLineRunner {
             c.setName(categoryName);
             return categoryRepository.save(c);
         });
+    }
+
+    private void seedDefaultCouponsIfMissing() {
+        List<Coupon> defaults = List.of(
+                new Coupon(
+                        "PRIVE1500",
+                        "Siya Vastra Privé Welcome Credit — ₹1,500 off orders above ₹10,000",
+                        Coupon.DiscountType.FLAT,
+                        new BigDecimal("1500.00"),
+                        new BigDecimal("10000.00"),
+                        null
+                ),
+                new Coupon(
+                        "FESTIVE15",
+                        "Festive Heritage Privilege — 15% off up to ₹7,500 (min ₹20,000)",
+                        Coupon.DiscountType.PERCENTAGE,
+                        new BigDecimal("15.00"),
+                        new BigDecimal("20000.00"),
+                        new BigDecimal("7500.00")
+                ),
+                new Coupon(
+                        "SILK10",
+                        "Silk Mark Patronage — 10% off up to ₹5,000 (min ₹5,000)",
+                        Coupon.DiscountType.PERCENTAGE,
+                        new BigDecimal("10.00"),
+                        new BigDecimal("5000.00"),
+                        new BigDecimal("5000.00")
+                )
+        );
+        int inserted = 0;
+        for (Coupon coupon : defaults) {
+            if (couponRepository.findByCodeIgnoreCase(coupon.getCode()).isEmpty()) {
+                couponRepository.save(coupon);
+                inserted++;
+            }
+        }
+        if (inserted > 0) {
+            log.info("Seeded {} Privé discount coupons into catalog.", inserted);
+        }
     }
 
     private void seedDefaultAdminIfMissing() {
