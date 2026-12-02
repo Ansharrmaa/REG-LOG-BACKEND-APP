@@ -10,19 +10,29 @@ import com.auth.reglog.exception.PaymentException;
 import com.auth.reglog.repository.*;
 import com.auth.reglog.security.JwtTokenProvider;
 import com.auth.reglog.service.CartService;
+import com.auth.reglog.service.EmailService;
+import com.auth.reglog.service.GoogleAuthService;
+import com.auth.reglog.service.payment.OrderFulfillmentService;
 import com.auth.reglog.service.payment.OrderService;
 import com.auth.reglog.service.payment.PaymentService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.mail.Session;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,10 +41,13 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -53,8 +66,13 @@ class EcommerceIntegrationTest {
     @Autowired private CartService cartService;
     @Autowired private PaymentService paymentService;
     @Autowired private OrderService orderService;
+    @Autowired private OrderRepository orderRepository;
+    @Autowired private PaymentRepository paymentRepository;
+    @Autowired private EmailService emailService;
     @Autowired private JwtTokenProvider jwtTokenProvider;
     @Autowired private PasswordEncoder passwordEncoder;
+    @MockitoSpyBean private GoogleAuthService googleAuthService;
+    @MockitoBean private JavaMailSender javaMailSender;
 
     private User customer;
     private User admin;
@@ -80,6 +98,9 @@ class EcommerceIntegrationTest {
         admin.setRole(Role.ADMIN);
         admin.setActive(true);
         admin = userRepository.save(admin);
+
+        when(javaMailSender.createMimeMessage())
+                .thenAnswer(inv -> new MimeMessage(Session.getInstance(new Properties())));
 
         customerJwt = issueSessionToken(customer);
         adminJwt = issueSessionToken(admin);
@@ -269,7 +290,7 @@ class EcommerceIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(ticketPayload))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.ticketNumber").value(startsWith("TCK-")))
+                .andExpect(jsonPath("$.data.ticketNumber").value(org.hamcrest.Matchers.startsWith("TCK-")))
                 .andExpect(jsonPath("$.data.status").value("OPEN"))
                 .andReturn()
                 .getResponse()
@@ -301,5 +322,56 @@ class EcommerceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("RESOLVED"))
                 .andExpect(jsonPath("$.data.adminReply").value("Dispatched via BlueDart Insured Express, arrives tomorrow."));
+    }
+
+    @Test
+    @DisplayName("Google Sign-In provisions verified customer account and sets authToken cookie")
+    void googleLoginFlow() throws Exception {
+        String googleEmail = "google.patron." + UUID.randomUUID().toString().substring(0, 6) + "@gmail.com";
+        JsonNode mockClaims = objectMapper.readTree(objectMapper.writeValueAsString(Map.of(
+                "email", googleEmail,
+                "email_verified", "true",
+                "name", "Meera Kapoor",
+                "aud", ""
+        )));
+        doReturn(mockClaims).when(googleAuthService).fetchGoogleTokenClaims(anyString());
+
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("credential", "valid-google-id-token"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(googleEmail))
+                .andExpect(jsonPath("$.role").value("CUSTOMER"))
+                .andExpect(cookie().exists("authToken"));
+
+        assertTrue(userRepository.findByEmail(googleEmail).isPresent());
+    }
+
+    @Test
+    @DisplayName("Luxury HTML emails render order details + thank-you note on success and failure guidance on failed payment")
+    void luxurySuccessAndFailureOrderEmails() throws Exception {
+        cartService.addToCart(customer, saree.getId(), 1, "Gold Zari Pallu edging");
+        InitiatePaymentRequest req = new InitiatePaymentRequest();
+        req.setProvider(PaymentProvider.COD);
+        req.setIdempotencyKey("idem-mail-" + UUID.randomUUID());
+        req.setShippingAddress(sampleAddress());
+
+        PaymentInitiationResponse res = paymentService.initiatePayment(customer, req);
+
+        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(javaMailSender, atLeastOnce()).send(captor.capture());
+
+        MimeMessage successMail = captor.getValue();
+        assertTrue(successMail.getSubject().contains(res.getOrderNumber()));
+        assertTrue(successMail.getSubject().contains("Thank You"));
+
+        Order persisted = orderRepository.findByOrderNumber(res.getOrderNumber()).orElseThrow();
+        Payment payment = paymentRepository.findByOrderOrderByAttemptNumberDesc(persisted).get(0);
+        emailService.sendOrderPaymentFailedEmail(persisted, payment, "Card authentication timed out");
+
+        verify(javaMailSender, atLeast(2)).send(captor.capture());
+        MimeMessage failedMail = captor.getValue();
+        assertTrue(failedMail.getSubject().contains("Payment Incomplete"));
+        assertTrue(failedMail.getSubject().contains(res.getOrderNumber()));
     }
 }

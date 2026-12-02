@@ -1,6 +1,7 @@
 package com.auth.reglog.controller;
 
 import com.auth.reglog.dto.request.ChangePasswordRequest;
+import com.auth.reglog.dto.request.GoogleLoginRequest;
 import com.auth.reglog.dto.request.UserLoginRequest;
 import com.auth.reglog.dto.response.ApiResponse;
 import com.auth.reglog.dto.response.AuthResponse;
@@ -10,6 +11,7 @@ import com.auth.reglog.entity.User;
 import com.auth.reglog.repository.TokenRepository;
 import com.auth.reglog.repository.UserRepository;
 import com.auth.reglog.security.JwtTokenProvider;
+import com.auth.reglog.service.GoogleAuthService;
 import com.auth.reglog.util.CookieUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,19 +44,22 @@ public class ApiAuthController {
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
     private final CookieUtil cookieUtil;
+    private final GoogleAuthService googleAuthService;
 
     public ApiAuthController(
             UserRepository userRepository,
             TokenRepository tokenRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenProvider jwtTokenProvider,
-            CookieUtil cookieUtil
+            CookieUtil cookieUtil,
+            GoogleAuthService googleAuthService
     ) {
         this.userRepository = userRepository;
         this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenProvider = jwtTokenProvider;
         this.cookieUtil = cookieUtil;
+        this.googleAuthService = googleAuthService;
     }
 
     /**
@@ -107,6 +112,39 @@ public class ApiAuthController {
         tokenRepository.save(tokenEntity);
 
         // Send HttpOnly cookie named authToken
+        cookieUtil.addAuthCookie(response, tokenStr, 3600);
+
+        return ResponseEntity.ok(new AuthResponse(
+                user.getId(),
+                user.getUsername(),
+                roleStr,
+                user.getEmail(),
+                user.getFullName(),
+                user.getMobileNumber()
+        ));
+    }
+
+    @GetMapping("/google-client-id")
+    @Operation(summary = "Fetch configured Google OAuth Client ID", description = "Returns public Google Client ID if configured.")
+    public ResponseEntity<Map<String, String>> googleClientId() {
+        return ResponseEntity.ok(Map.of("clientId", googleAuthService.getConfiguredClientId()));
+    }
+
+    @PostMapping("/google")
+    @Operation(summary = "Sign in with Google", description = "Verifies Google ID token, provisions/matches customer account, and sets authToken cookie.")
+    @Transactional
+    public ResponseEntity<AuthResponse> googleLogin(
+            @Valid @RequestBody GoogleLoginRequest request,
+            HttpServletResponse response
+    ) {
+        User user = googleAuthService.authenticateWithGoogleIdToken(request.getCredential());
+        String roleStr = user.getRole() != null ? user.getRole().name() : Role.CUSTOMER.name();
+
+        Instant expiryTime = Instant.now().plus(Duration.ofHours(1));
+        String tokenStr = jwtTokenProvider.generateToken(user.getUsername(), roleStr);
+
+        Token tokenEntity = new Token(user, tokenStr, expiryTime);
+        tokenRepository.save(tokenEntity);
         cookieUtil.addAuthCookie(response, tokenStr, 3600);
 
         return ResponseEntity.ok(new AuthResponse(

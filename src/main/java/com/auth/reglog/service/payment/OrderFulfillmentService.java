@@ -91,7 +91,7 @@ public class OrderFulfillmentService {
         // Cart is cleared ONLY once payment succeeds or COD order is placed
         cartItemRepository.deleteAllByUserId(order.getUser().getId());
 
-        emailService.sendOrderConfirmationEmail(savedOrder);
+        emailService.sendOrderConfirmationEmail(savedOrder, payment);
 
         log.info("Order {} finalized successfully via {} (Status: {})",
                 order.getOrderNumber(), payment.getProvider(), savedOrder.getStatus());
@@ -100,19 +100,29 @@ public class OrderFulfillmentService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void markPaymentFailed(Long orderId, Long paymentId, String reason) {
-        orderRepository.findById(orderId).ifPresent(order -> {
+        Order savedOrder = orderRepository.findById(orderId).map(order -> {
             if (order.getStatus() == OrderStatus.PAYMENT_PENDING) {
                 order.setStatus(OrderStatus.PAYMENT_FAILED);
                 orderRepository.save(order);
             }
-        });
-        paymentRepository.findById(paymentId).ifPresent(payment -> {
+            if (order.getItems() != null) {
+                order.getItems().size();
+            }
+            return order;
+        }).orElse(null);
+
+        Payment savedPayment = paymentRepository.findById(paymentId).map(payment -> {
             if (payment.getStatus() == PaymentStatus.INITIATED || payment.getStatus() == PaymentStatus.PENDING) {
                 payment.setStatus(PaymentStatus.FAILED);
                 payment.setFailureReason(truncate(reason, 950));
                 paymentRepository.save(payment);
             }
-        });
+            return payment;
+        }).orElse(null);
+
+        if (savedOrder != null) {
+            emailService.sendOrderPaymentFailedEmail(savedOrder, savedPayment, reason);
+        }
     }
 
     /**

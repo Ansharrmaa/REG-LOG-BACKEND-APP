@@ -354,12 +354,15 @@ public class AuthService {
     // ============================================================
 
     private Optional<User> resolveUser(String identifier) {
-        // 10 digits only = mobile number; otherwise treat as email
+        // 10 digits only = mobile number; otherwise try email, then username
         if (identifier.matches("^\\d{10}$")) {
             return userRepository.findByMobileNumber(identifier);
-        } else {
-            return userRepository.findByEmail(normalizeEmail(identifier));
         }
+        Optional<User> byEmail = userRepository.findByEmail(normalizeEmail(identifier));
+        if (byEmail.isPresent()) {
+            return byEmail;
+        }
+        return userRepository.findByUsername(identifier.trim());
     }
 
     private String normalizeEmail(String email) {

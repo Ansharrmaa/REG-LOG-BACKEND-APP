@@ -107,6 +107,9 @@ app:
     username: ${ADMIN_USERNAME:admin}
     email: ${ADMIN_EMAIL:admin@siyavastra.com}
 
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+
 logging:
   level:
     com.auth.reglog: INFO

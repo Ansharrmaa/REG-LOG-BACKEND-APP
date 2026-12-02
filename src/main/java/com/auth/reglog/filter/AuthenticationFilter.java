@@ -152,6 +152,8 @@ public class AuthenticationFilter extends OncePerRequestFilter {
     private boolean isWhitelisted(String path) {
         return path.equals("/api/users/register") ||
                path.equals("/api/auth/login") ||
+               path.equals("/api/auth/google") ||
+               path.equals("/api/auth/google-client-id") ||
                (path.startsWith("/api/v1/auth/")
                        && !path.equals("/api/v1/auth/change-password")
                        && !path.equals("/api/v1/auth/me")
