@@ -84,6 +84,47 @@ public class EmailService {
         );
     }
 
+    /**
+     * Sends a non-blocking concierge reply email when an admin responds to a customer ticket.
+     */
+    public void sendSupportTicketReplyEmail(com.auth.reglog.entity.SupportTicket ticket) {
+        if (ticket == null || ticket.getCustomerEmail() == null) {
+            return;
+        }
+        String html = """
+            <html>
+            <body style="font-family: Georgia, serif; background: #faf8f6; padding: 24px; color: #1e293b;">
+              <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; border: 1px solid #fecdd3; overflow: hidden;">
+                <div style="background: #881337; color: #ffffff; padding: 20px 24px;">
+                  <div style="font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #fde68a;">Siya Vastra Concierge</div>
+                  <h2 style="margin: 6px 0 0 0; font-size: 20px;">Update on Ticket %s (%s)</h2>
+                </div>
+                <div style="padding: 24px; font-family: Arial, sans-serif; font-size: 14px; color: #334155;">
+                  <p>Dear %s,</p>
+                  <p>Our Couture Concierge has responded to your inquiry regarding <strong>%s</strong>:</p>
+                  <div style="background: #fff1f2; border-left: 4px solid #881337; padding: 14px 16px; border-radius: 8px; margin: 16px 0;">
+                    %s
+                  </div>
+                  <p style="font-size: 12px; color: #64748b;">Current Status: <strong>%s</strong></p>
+                </div>
+              </div>
+            </body>
+            </html>
+            """.formatted(
+                escapeHtml(ticket.getTicketNumber()),
+                ticket.getStatus().name(),
+                escapeHtml(ticket.getCustomerName()),
+                escapeHtml(ticket.getSubject()),
+                escapeHtml(ticket.getAdminReply() != null ? ticket.getAdminReply() : "Status updated by our concierge team."),
+                ticket.getStatus().name()
+        );
+        sendOrderHtmlEmail(
+                ticket.getCustomerEmail(),
+                "Siya Vastra Concierge — Ticket " + ticket.getTicketNumber(),
+                html
+        );
+    }
+
     private void sendOrderHtmlEmail(String toEmail, String subject, String htmlBody) {
         try {
             MimeMessage message = mailSender.createMimeMessage();

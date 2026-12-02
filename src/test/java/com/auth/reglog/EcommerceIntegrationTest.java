@@ -253,4 +253,53 @@ class EcommerceIntegrationTest {
                 .andExpect(jsonPath("$.data.stock").value(12))
                 .andExpect(jsonPath("$.data.price").value(54999.0));
     }
+
+    @Test
+    @DisplayName("Customer submits Concierge support ticket and Admin replies + resolves it")
+    void supportTicketConciergeFlow() throws Exception {
+        String ticketPayload = objectMapper.writeValueAsString(Map.of(
+                "orderNumber", "ORD-TEST1001",
+                "category", "DELIVERY_DELAY",
+                "subject", "Please check shipment status",
+                "message", "My heirloom saree hasn't updated since yesterday."
+        ));
+
+        String responseBody = mockMvc.perform(post("/api/support/tickets")
+                        .cookie(new Cookie("authToken", customerJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ticketPayload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.ticketNumber").value(startsWith("TCK-")))
+                .andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        String ticketNumber = objectMapper.readTree(responseBody).path("data").path("ticketNumber").asText();
+
+        // Customer sees ticket in /api/support/tickets
+        mockMvc.perform(get("/api/support/tickets")
+                        .cookie(new Cookie("authToken", customerJwt)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].ticketNumber", hasItem(ticketNumber)));
+
+        // Non-admin blocked from /admin/support/tickets
+        mockMvc.perform(get("/admin/support/tickets")
+                        .cookie(new Cookie("authToken", customerJwt)))
+                .andExpect(status().isForbidden());
+
+        // Admin replies & marks RESOLVED
+        String replyPayload = objectMapper.writeValueAsString(Map.of(
+                "replyNote", "Dispatched via BlueDart Insured Express, arrives tomorrow.",
+                "status", "RESOLVED"
+        ));
+
+        mockMvc.perform(put("/admin/support/tickets/" + ticketNumber + "/reply")
+                        .cookie(new Cookie("authToken", adminJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(replyPayload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.data.adminReply").value("Dispatched via BlueDart Insured Express, arrives tomorrow."));
+    }
 }
