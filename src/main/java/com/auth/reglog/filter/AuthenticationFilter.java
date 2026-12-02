@@ -71,7 +71,7 @@ public class AuthenticationFilter extends OncePerRequestFilter {
         }
 
         String path = request.getRequestURI();
-        boolean publicCatalogRead = isPublicCatalogRead(request, path);
+        boolean publicCatalogRead = isPublicCatalogRead(request, path) || isPublicStockAlertRequest(request, path);
 
         // 2. Allow whitelisted endpoints without a token
         if (isWhitelisted(path)) {
@@ -147,6 +147,11 @@ public class AuthenticationFilter extends OncePerRequestFilter {
                 path.equals("/api/categories") ||
                 path.equals("/api/addresses/serviceability") ||
                 path.startsWith("/uploads/"));
+    }
+
+    private boolean isPublicStockAlertRequest(HttpServletRequest request, String path) {
+        return "POST".equalsIgnoreCase(request.getMethod()) &&
+               path.matches("^/api/products/\\d+/stock-alerts$");
     }
 
     private boolean isWhitelisted(String path) {

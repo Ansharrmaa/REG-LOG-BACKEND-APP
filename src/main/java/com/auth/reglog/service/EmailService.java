@@ -3,6 +3,7 @@ package com.auth.reglog.service;
 import com.auth.reglog.entity.Order;
 import com.auth.reglog.entity.OrderItem;
 import com.auth.reglog.entity.Payment;
+import com.auth.reglog.entity.Product;
 import com.auth.reglog.entity.SupportTicket;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
@@ -32,6 +33,9 @@ public class EmailService {
 
     @Value("${app.mail.from}")
     private String fromAddress;
+
+    @Value("${app.cors.allowed-origin:http://localhost:5173}")
+    private String allowedOrigins;
 
     public EmailService(JavaMailSender mailSender) {
         this.mailSender = mailSender;
@@ -170,6 +174,58 @@ public class EmailService {
         sendOrderHtmlEmail(
                 ticket.getCustomerEmail(),
                 "Siya Vastra Concierge — Ticket " + ticket.getTicketNumber(),
+                html
+        );
+    }
+
+    /**
+     * Sends a Back-in-Stock priority notification email to subscribed shoppers when a restocked saree returns.
+     */
+    public void sendBackInStockEmail(String toEmail, String customerName, Product product) {
+        if (toEmail == null || toEmail.isBlank() || product == null) {
+            return;
+        }
+        String displayName = (customerName != null && !customerName.isBlank()) ? escapeHtml(customerName) : "Valued Patron";
+        String baseUrl = allowedOrigins != null && !allowedOrigins.isBlank()
+                ? allowedOrigins.split(",")[0].trim()
+                : "http://localhost:5173";
+        String productUrl = baseUrl + "/products/" + product.getId();
+        String formattedPrice = product.getPrice() != null ? product.getPrice().toPlainString() : "0";
+
+        String html = """
+            <html>
+            <body style="font-family: Georgia, serif; background: #faf8f6; padding: 24px; color: #1e293b;">
+              <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 18px; border: 1px solid #fecdd3; overflow: hidden;">
+                <div style="background: #881337; color: #ffffff; padding: 24px;">
+                  <div style="font-family: Arial, sans-serif; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #fde68a;">Siya Vastra Couture Alert</div>
+                  <h2 style="margin: 8px 0 0 0; font-size: 22px;">Back in Stock — Reserve Your Weave</h2>
+                </div>
+                <div style="padding: 26px; font-family: Arial, sans-serif; font-size: 14px; color: #334155;">
+                  <p style="margin-top:0;">Dear <strong>%s</strong>,</p>
+                  <p>Good news from our master atelier — the handcrafted creation you were waiting for has just been restocked in limited pieces:</p>
+                  <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 14px; padding: 18px; margin: 18px 0;">
+                    <div style="font-family: Georgia, serif; font-size: 18px; font-weight: bold; color: #0f172a;">%s</div>
+                    <div style="margin-top: 8px; font-size: 15px; font-weight: bold; color: #881337;">&#8377;%s &nbsp;&middot;&nbsp; <span style="color:#047857;">%d piece(s) now available</span></div>
+                  </div>
+                  <p style="margin: 22px 0;">
+                    <a href="%s" style="display:inline-block; background:#881337; color:#ffffff; text-decoration:none; padding:12px 22px; border-radius:12px; font-weight:bold; font-size:13px;">Shop Before It Sells Out &rarr;</a>
+                  </p>
+                  <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">Small-batch artisanal weaves move swiftly. Thank you for patronizing Siya Vastra.</p>
+                </div>
+              </div>
+            </body>
+            </html>
+            """.formatted(
+                displayName,
+                escapeHtml(product.getName()),
+                formattedPrice,
+                product.getStock(),
+                escapeHtml(productUrl)
+        );
+
+        sendOrderHtmlEmail(
+                toEmail,
+                "Back in Stock at Siya Vastra — " + product.getName(),
                 html
         );
     }

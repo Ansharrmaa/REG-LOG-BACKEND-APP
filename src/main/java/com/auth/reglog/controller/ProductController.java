@@ -1,28 +1,35 @@
 package com.auth.reglog.controller;
 
+import com.auth.reglog.dto.request.StockAlertRequest;
+import com.auth.reglog.dto.response.ApiResponse;
 import com.auth.reglog.dto.response.ProductCatalogResponse;
 import com.auth.reglog.dto.response.ProductResponse;
 import com.auth.reglog.entity.User;
 import com.auth.reglog.service.ProductService;
+import com.auth.reglog.service.StockAlertService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 /**
  * REST controller for products.
- * Requires logged-in user with valid authToken cookie.
+ * Public catalog reads & back-in-stock subscriptions; attaches user context when signed in.
  */
 @RestController
 @RequestMapping("/api/products")
@@ -30,9 +37,11 @@ import java.util.List;
 public class ProductController {
 
     private final ProductService productService;
+    private final StockAlertService stockAlertService;
 
-    public ProductController(ProductService productService) {
+    public ProductController(ProductService productService, StockAlertService stockAlertService) {
         this.productService = productService;
+        this.stockAlertService = stockAlertService;
     }
 
     @GetMapping
@@ -80,5 +89,42 @@ public class ProductController {
     @Operation(summary = "Get product detail", description = "Returns detailed product information by ID.")
     public ResponseEntity<ProductResponse> getProductById(@PathVariable("id") Long id) {
         return ResponseEntity.ok(productService.getProductById(id));
+    }
+
+    @PostMapping("/{id}/stock-alerts")
+    @Operation(
+        summary = "Subscribe to Back-in-Stock email alert",
+        description = "Registers a shopper email for automatic notification when an out-of-stock creation is restocked."
+    )
+    public ResponseEntity<ApiResponse> subscribeStockAlert(
+            @PathVariable("id") Long id,
+            @Valid @RequestBody StockAlertRequest body,
+            HttpServletRequest request
+    ) {
+        String customerName = body.getCustomerName();
+        if ((customerName == null || customerName.isBlank())
+                && request.getAttribute("currentUser") instanceof User u) {
+            customerName = u.getFullName() != null && !u.getFullName().isBlank()
+                    ? u.getFullName()
+                    : u.getUsername();
+        }
+        Map<String, Object> result = stockAlertService.subscribe(id, body.getEmail(), customerName);
+        return ResponseEntity.ok(ApiResponse.of(String.valueOf(result.get("message")), result));
+    }
+
+    @GetMapping("/{id}/stock-alerts/status")
+    @Operation(summary = "Check Back-in-Stock alert subscription status")
+    public ResponseEntity<ApiResponse> getStockAlertStatus(
+            @PathVariable("id") Long id,
+            @RequestParam(value = "email", required = false) String email,
+            HttpServletRequest request
+    ) {
+        String resolvedEmail = email;
+        if ((resolvedEmail == null || resolvedEmail.isBlank())
+                && request.getAttribute("currentUser") instanceof User u) {
+            resolvedEmail = u.getEmail();
+        }
+        boolean subscribed = stockAlertService.isSubscribed(id, resolvedEmail);
+        return ResponseEntity.ok(ApiResponse.of("Stock alert status", Map.of("subscribed", subscribed)));
     }
 }

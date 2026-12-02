@@ -1,5 +1,7 @@
 package com.auth.reglog.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -16,6 +18,9 @@ public class ProductResponse {
     private String categoryName;
     private Long categoryId;
     private List<String> imageUrls;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer notifiedSubscribersCount;
 
     public ProductResponse() {
     }
@@ -96,5 +101,13 @@ public class ProductResponse {
 
     public void setImageUrls(List<String> imageUrls) {
         this.imageUrls = imageUrls;
+    }
+
+    public Integer getNotifiedSubscribersCount() {
+        return notifiedSubscribersCount;
+    }
+
+    public void setNotifiedSubscribersCount(Integer notifiedSubscribersCount) {
+        this.notifiedSubscribersCount = notifiedSubscribersCount;
     }
 }

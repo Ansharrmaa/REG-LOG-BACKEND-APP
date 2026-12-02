@@ -374,4 +374,62 @@ class EcommerceIntegrationTest {
         assertTrue(failedMail.getSubject().contains("Payment Incomplete"));
         assertTrue(failedMail.getSubject().contains(res.getOrderNumber()));
     }
+
+    @Test
+    @DisplayName("Back-in-Stock alert subscription deduplicates guests and triggers Gmail alert on Admin restock")
+    void backInStockSubscriptionAndRestockAutoEmail() throws Exception {
+        lowStockSaree.setStock(0);
+        productRepository.save(lowStockSaree);
+
+        // In-stock product should reject stock alert
+        mockMvc.perform(post("/api/products/" + saree.getId() + "/stock-alerts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", "shopper@gmail.com"))))
+                .andExpect(status().isBadRequest());
+
+        // Guest subscribes to out-of-stock saree
+        mockMvc.perform(post("/api/products/" + lowStockSaree.getId() + "/stock-alerts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "email", "waiting.bride@gmail.com",
+                                "customerName", "Ananya"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.subscribed").value(true))
+                .andExpect(jsonPath("$.data.alreadySubscribed").value(false));
+
+        // Duplicate subscription does not create a second pending alert
+        mockMvc.perform(post("/api/products/" + lowStockSaree.getId() + "/stock-alerts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", "Waiting.Bride@gmail.com"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.alreadySubscribed").value(true));
+
+        // Admin restocks SKU from 0 -> 5
+        AdminUpdateProductRequest updateReq = new AdminUpdateProductRequest();
+        updateReq.setName(lowStockSaree.getName());
+        updateReq.setDescription(lowStockSaree.getDescription());
+        updateReq.setPrice(lowStockSaree.getPrice());
+        updateReq.setStock(5);
+        updateReq.setCategoryId(lowStockSaree.getCategory().getId());
+
+        mockMvc.perform(put("/admin/products/" + lowStockSaree.getId())
+                        .cookie(new Cookie("authToken", adminJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(updateReq)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.stock").value(5))
+                .andExpect(jsonPath("$.data.notifiedSubscribersCount").value(1));
+
+        ArgumentCaptor<MimeMessage> captor = ArgumentCaptor.forClass(MimeMessage.class);
+        verify(javaMailSender, times(1)).send(captor.capture());
+        MimeMessage restockEmail = captor.getValue();
+        assertTrue(restockEmail.getSubject().contains("Back in Stock at Siya Vastra"));
+        assertTrue(restockEmail.getSubject().contains(lowStockSaree.getName()));
+
+        mockMvc.perform(get("/api/products/" + lowStockSaree.getId() + "/stock-alerts/status")
+                        .param("email", "waiting.bride@gmail.com"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.subscribed").value(false));
+    }
 }

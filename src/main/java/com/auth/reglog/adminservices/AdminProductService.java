@@ -10,6 +10,7 @@ import com.auth.reglog.exception.AuthException;
 import com.auth.reglog.repository.CartItemRepository;
 import com.auth.reglog.repository.CategoryRepository;
 import com.auth.reglog.repository.ProductRepository;
+import com.auth.reglog.service.StockAlertService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,13 +28,16 @@ public class AdminProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final CartItemRepository cartItemRepository;
+    private final StockAlertService stockAlertService;
 
     public AdminProductService(ProductRepository productRepository,
                                CategoryRepository categoryRepository,
-                               CartItemRepository cartItemRepository) {
+                               CartItemRepository cartItemRepository,
+                               StockAlertService stockAlertService) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.cartItemRepository = cartItemRepository;
+        this.stockAlertService = stockAlertService;
     }
 
     @Transactional
@@ -97,6 +101,8 @@ public class AdminProductService {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Stock cannot be negative");
         }
 
+        int previousStock = product.getStock();
+
         product.setName(req.getName().trim());
         product.setDescription(req.getDescription().trim());
         product.setPrice(req.getPrice());
@@ -128,7 +134,12 @@ public class AdminProductService {
         }
 
         Product saved = productRepository.save(product);
-        return toProductResponse(saved);
+        ProductResponse response = toProductResponse(saved);
+        if (previousStock <= 0 && saved.getStock() > 0) {
+            int notifiedCount = stockAlertService.notifyPendingSubscribersOnRestock(saved);
+            response.setNotifiedSubscribersCount(notifiedCount);
+        }
+        return response;
     }
 
     private ProductResponse toProductResponse(Product p) {
