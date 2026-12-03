@@ -220,13 +220,25 @@ public class DataInitializer implements CommandLineRunner {
                         "Varanasi Katan Brocade Nehru Bundi & Silk Kurta",
                         "Bottle-green mulberry silk straight kurta layered under a handwoven Banarasi katan brocade waist-coat.",
                         new BigDecimal("28499.00"), 14, mensBandhgalas,
-                        "/images/couture/mens-bandhgala-velvet.jpg", "MEN", "Festive & Diwali"
+                        "/images/couture/mens-kurta-bundi.jpg", "MEN", "Festive & Diwali"
                 ),
                 new SareeSeed(
                         "Surya Pure Mulberry Silk Temple Kurta Dhoti Set",
                         "Lustrous champagne-ivory mulberry silk temple kurta with gold zari selvedge and tailored pleated dhoti.",
                         new BigDecimal("19999.00"), 16, mensBandhgalas,
                         "/images/couture/mens-sherwani-ivory.jpg", "MEN", "Puja & Temple"
+                ),
+                new SareeSeed(
+                        "Awadh Emerald Silk Kurta & Zari Nehru Bundi",
+                        "Tailored emerald pure silk kurta layered with an antique gold Banarasi brocade Nehru Bundi waistcoat for festive soirées.",
+                        new BigDecimal("24999.00"), 11, mensBandhgalas,
+                        "/images/couture/mens-kurta-bundi.jpg", "MEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Rajputana Champagne Tussar Indo-Western Achkan Suit",
+                        "Asymmetric champagne-gold Tussar silk Achkan ensemble finished with an antique crest brooch and pleated silk trousers.",
+                        new BigDecimal("49999.00"), 8, mensSherwanis,
+                        "/images/couture/mens-achkan-gold.jpg", "MEN", "Wedding Guest"
                 ),
                 new SareeSeed(
                         "Sozni Handwoven Crimson & Gold Kani Pashmina Shawl",
