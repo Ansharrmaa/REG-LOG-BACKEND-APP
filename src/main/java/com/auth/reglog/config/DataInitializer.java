@@ -241,6 +241,30 @@ public class DataInitializer implements CommandLineRunner {
                         "/images/couture/mens-achkan-gold.jpg", "MEN", "Wedding Guest"
                 ),
                 new SareeSeed(
+                        "Shehenshah Black-Obsidian Velvet Zardozi Bridal Sherwani",
+                        "Haute-couture midnight-maroon velvet sherwani lavishly hand-embroidered over 400 artisan hours with antique dabka and pearl motifs.",
+                        new BigDecimal("94500.00"), 4, mensSherwanis,
+                        "/images/couture/mens-bandhgala-velvet.jpg", "MEN", "Bridal"
+                ),
+                new SareeSeed(
+                        "Kashi Antique Gold Tissue Handwoven Sherwani & Pashmina Set",
+                        "Limited-edition Varanasi pure gold zari tissue groom sherwani accompanied by a handwoven Kani Pashmina doshaala shawl.",
+                        new BigDecimal("118000.00"), 3, mensSherwanis,
+                        "/images/couture/mens-achkan-gold.jpg", "MEN", "Bridal"
+                ),
+                new SareeSeed(
+                        "Nawab Heritage Velvet Bandhgala & Silk Safa Ensemble",
+                        "Bespoke tailored silk-velvet Bandhgala formal jacket crafted with antique engraved buttons, brocade pocket square, and formal wool-silk trousers.",
+                        new BigDecimal("64999.00"), 5, mensBandhgalas,
+                        "/images/couture/mens-bandhgala-velvet.jpg", "MEN", "Wedding Guest"
+                ),
+                new SareeSeed(
+                        "Royal Marwar Hand-Embroidered Silk Angrakha & Bundi Set",
+                        "Heavyweight mulberry silk festive kurta paired with a metallic gold katan-brocade Nehru Bundi waistcoat for royal celebrations.",
+                        new BigDecimal("58500.00"), 6, mensBandhgalas,
+                        "/images/couture/mens-kurta-bundi.jpg", "MEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
                         "Sozni Handwoven Crimson & Gold Kani Pashmina Shawl",
                         "Heirloom Kashmiri Kani Pashmina shawl in deep vermilion and antique gold paisley weave — styled for both men and women.",
                         new BigDecimal("46500.00"), 8, artisanStoles,

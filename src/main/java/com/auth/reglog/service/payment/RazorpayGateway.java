@@ -73,8 +73,8 @@ public class RazorpayGateway implements PaymentGateway {
             isEnabled(),
             isConfigured(),
             simulated
-                ? "UPI, Credit/Debit Cards, NetBanking & Wallets (Razorpay Test API)"
-                : "UPI, Credit/Debit Cards, NetBanking & Wallets",
+                ? "UPI QR, UPI ID, Credit/Debit Cards & NetBanking (Razorpay Test API)"
+                : "UPI QR, UPI ID, Credit/Debit Cards, NetBanking & Wallets",
             isTest ? "Test Mode" : "Secure Online"
         );
     }
