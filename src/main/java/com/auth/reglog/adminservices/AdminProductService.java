@@ -58,6 +58,12 @@ public class AdminProductService {
         product.setStock(req.getStock());
         product.setCategory(category);
         product.setDeleted(false);
+        if (req.getAudience() != null && !req.getAudience().isBlank()) {
+            product.setAudience(req.getAudience().trim().toUpperCase(java.util.Locale.ROOT));
+        }
+        if (req.getOccasion() != null && !req.getOccasion().isBlank()) {
+            product.setOccasion(req.getOccasion().trim());
+        }
 
         ProductImage img = new ProductImage();
         img.setProduct(product);
@@ -108,6 +114,13 @@ public class AdminProductService {
         product.setPrice(req.getPrice());
         product.setStock(req.getStock());
 
+        if (req.getAudience() != null && !req.getAudience().isBlank()) {
+            product.setAudience(req.getAudience().trim().toUpperCase(java.util.Locale.ROOT));
+        }
+        if (req.getOccasion() != null) {
+            product.setOccasion(req.getOccasion().isBlank() ? null : req.getOccasion().trim());
+        }
+
         if (req.getCategoryId() != null || (req.getCategory() != null && !req.getCategory().isBlank())) {
             product.setCategory(resolveCategory(req.getCategoryId(), req.getCategory()));
         }
@@ -157,7 +170,9 @@ public class AdminProductService {
                 p.getStock(),
                 p.getCategory() != null ? p.getCategory().getName() : "",
                 p.getCategory() != null ? p.getCategory().getId() : null,
-                urls
+                urls,
+                p.getAudience() != null ? p.getAudience() : "WOMEN",
+                p.getOccasion()
         );
     }
 

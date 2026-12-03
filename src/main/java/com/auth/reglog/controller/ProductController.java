@@ -64,6 +64,10 @@ public class ProductController {
             @RequestParam(value = "inStockOnly", required = false) Boolean inStockOnly,
             @Parameter(description = "Sort order: price_asc, price_desc, newest")
             @RequestParam(value = "sort", required = false) String sort,
+            @Parameter(description = "Audience filter: WOMEN, MEN, UNISEX")
+            @RequestParam(value = "audience", required = false) String audience,
+            @Parameter(description = "Occasion filter: Bridal, Festive & Diwali, Wedding Guest, Puja & Temple")
+            @RequestParam(value = "occasion", required = false) String occasion,
             HttpServletRequest request
     ) {
         // Extract logged-in username if authenticated
@@ -79,7 +83,7 @@ public class ProductController {
         }
 
         List<ProductResponse> products = productService.getAllProducts(
-                category, categoryId, q, minPrice, maxPrice, inStockOnly, sort
+                category, categoryId, q, minPrice, maxPrice, inStockOnly, sort, audience, occasion
         );
         ProductCatalogResponse response = new ProductCatalogResponse(username, products);
         return ResponseEntity.ok(response);

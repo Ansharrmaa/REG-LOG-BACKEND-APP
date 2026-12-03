@@ -33,6 +33,12 @@ public class Product {
     @Column(name = "stock", nullable = false)
     private int stock;
 
+    @Column(name = "audience", nullable = false, length = 20)
+    private String audience = "WOMEN";
+
+    @Column(name = "occasion", length = 60)
+    private String occasion;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
@@ -134,5 +140,21 @@ public class Product {
 
     public void setDeleted(boolean deleted) {
         this.deleted = deleted;
+    }
+
+    public String getAudience() {
+        return audience;
+    }
+
+    public void setAudience(String audience) {
+        this.audience = audience;
+    }
+
+    public String getOccasion() {
+        return occasion;
+    }
+
+    public void setOccasion(String occasion) {
+        this.occasion = occasion;
     }
 }

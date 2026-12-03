@@ -18,6 +18,8 @@ public class ProductResponse {
     private String categoryName;
     private Long categoryId;
     private List<String> imageUrls;
+    private String audience;
+    private String occasion;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Integer notifiedSubscribersCount;
@@ -29,6 +31,14 @@ public class ProductResponse {
                            BigDecimal price, int stock,
                            String categoryName, Long categoryId,
                            List<String> imageUrls) {
+        this(id, name, description, price, stock, categoryName, categoryId, imageUrls, "WOMEN", null);
+    }
+
+    public ProductResponse(Long id, String name, String description,
+                           BigDecimal price, int stock,
+                           String categoryName, Long categoryId,
+                           List<String> imageUrls,
+                           String audience, String occasion) {
         this.id = id;
         this.name = name;
         this.description = description;
@@ -37,6 +47,8 @@ public class ProductResponse {
         this.categoryName = categoryName;
         this.categoryId = categoryId;
         this.imageUrls = imageUrls;
+        this.audience = audience;
+        this.occasion = occasion;
     }
 
     public Long getId() {
@@ -101,6 +113,22 @@ public class ProductResponse {
 
     public void setImageUrls(List<String> imageUrls) {
         this.imageUrls = imageUrls;
+    }
+
+    public String getAudience() {
+        return audience;
+    }
+
+    public void setAudience(String audience) {
+        this.audience = audience;
+    }
+
+    public String getOccasion() {
+        return occasion;
+    }
+
+    public void setOccasion(String occasion) {
+        this.occasion = occasion;
     }
 
     public Integer getNotifiedSubscribersCount() {

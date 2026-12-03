@@ -28,6 +28,8 @@ public class AdminUpdateProductRequest {
     private String category;
     private String imageUrl;
     private List<String> imageUrls;
+    private String audience;
+    private String occasion;
 
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
@@ -45,4 +47,8 @@ public class AdminUpdateProductRequest {
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
     public List<String> getImageUrls() { return imageUrls; }
     public void setImageUrls(List<String> imageUrls) { this.imageUrls = imageUrls; }
+    public String getAudience() { return audience; }
+    public void setAudience(String audience) { this.audience = audience; }
+    public String getOccasion() { return occasion; }
+    public void setOccasion(String occasion) { this.occasion = occasion; }
 }

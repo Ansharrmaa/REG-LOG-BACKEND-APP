@@ -432,4 +432,20 @@ class EcommerceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.subscribed").value(false));
     }
+
+    @Test
+    @DisplayName("Catalog supports Men's/Women's audience segmentation and Occasion Store filtering")
+    void audienceAndOccasionCatalogFiltering() throws Exception {
+        mockMvc.perform(get("/api/products")
+                        .param("audience", "MEN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products", hasSize(greaterThanOrEqualTo(3))))
+                .andExpect(jsonPath("$.products[*].audience", everyItem(anyOf(equalTo("MEN"), equalTo("UNISEX")))));
+
+        mockMvc.perform(get("/api/products")
+                        .param("occasion", "Bridal"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products", hasSize(greaterThanOrEqualTo(3))))
+                .andExpect(jsonPath("$.products[*].occasion", everyItem(equalTo("Bridal"))));
+    }
 }

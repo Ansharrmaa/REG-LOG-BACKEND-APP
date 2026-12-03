@@ -65,8 +65,9 @@ public class DataInitializer implements CommandLineRunner {
         seedDefaultCouponsIfMissing();
 
         if (categoryRepository.count() > 0) {
-            log.info("Categories already exist (count: {}). Checking curated saree catalog...", categoryRepository.count());
+            log.info("Categories already exist (count: {}). Checking curated couture catalog...", categoryRepository.count());
             seedCuratedRichSarees();
+            seedMensAndRichCoutureCollection();
             return;
         }
 
@@ -138,6 +139,7 @@ public class DataInitializer implements CommandLineRunner {
 
         log.info("Sample categories and products created successfully.");
         seedCuratedRichSarees();
+        seedMensAndRichCoutureCollection();
     }
 
     private void seedCuratedRichSarees() {
@@ -149,42 +151,118 @@ public class DataInitializer implements CommandLineRunner {
                         "Royal Emerald Banarasi Katan Silk Saree",
                         "Pure mulberry Katan silk in jewel emerald handwoven in Varanasi with antique gold kadwa zari floral jaal.",
                         new BigDecimal("34999.00"), 15, heritageSarees,
-                        "/images/sarees/banarasi-emerald.jpg"
+                        "/images/sarees/banarasi-emerald.jpg", "WOMEN", "Festive & Diwali"
                 ),
                 new SareeSeed(
                         "Patan Patola Crimson Navratna Double Ikat Saree",
                         "Rare museum-grade double-ikat Patola saree from Gujarat in ruby crimson and saffron gold geometric motifs.",
                         new BigDecimal("58999.00"), 10, heritageSarees,
-                        "/images/sarees/patola-ruby.jpg"
+                        "/images/sarees/patola-ruby.jpg", "WOMEN", "Bridal"
                 ),
                 new SareeSeed(
                         "Maharani Paithani Peacock Pallu Silk Saree",
                         "Handloom Yeola Paithani in royal violet and magenta silk with luminous gold zari dancing peacock pallu.",
                         new BigDecimal("42499.00"), 12, heritageSarees,
-                        "/images/sarees/paithani-peacock.jpg"
+                        "/images/sarees/paithani-peacock.jpg", "WOMEN", "Wedding Guest"
                 ),
                 new SareeSeed(
                         "Assamese Muga Golden Tissue Heritage Saree",
                         "Authentic GI-tagged Assamese Muga gold silk with natural champagne lustre and maroon kingkhap temple borders.",
                         new BigDecimal("36499.00"), 14, heritageSarees,
-                        "/images/sarees/muga-gold.jpg"
+                        "/images/sarees/muga-gold.jpg", "WOMEN", "Puja & Temple"
                 ),
                 new SareeSeed(
                         "Midnight Sapphire Gadwal Kuttu Zari Saree",
                         "Interlocked kuttu weave in midnight blue silk paired with contrast sindoor-red and pure gold temple pallu.",
                         new BigDecimal("27999.00"), 18, heritageSarees,
-                        "/images/sarees/gadwal-navy.jpg"
+                        "/images/sarees/gadwal-navy.jpg", "WOMEN", "Puja & Temple"
                 ),
                 new SareeSeed(
                         "Kanchipuram Rosewood Tissue Bridal Silk Saree",
                         "Lustrous rosewood maroon Kanjivaram korvai tissue silk saree woven with burnished copper-gold zari borders.",
                         new BigDecimal("48999.00"), 9, contemporaryDrapes,
-                        "/images/sarees/kanchipuram-rose.jpg"
+                        "/images/sarees/kanchipuram-rose.jpg", "WOMEN", "Bridal"
                 )
         );
 
+        int inserted = seedCollectionList(curatedSarees);
+        if (inserted > 0) {
+            log.info("Seeded {} unique luxury rich sarees into catalog.", inserted);
+        }
+    }
+
+    private void seedMensAndRichCoutureCollection() {
+        Category mensSherwanis = getOrCreateCategory("Men's Royal Sherwanis");
+        Category mensBandhgalas = getOrCreateCategory("Men's Bandhgalas & Jacket Sets");
+        Category artisanStoles = getOrCreateCategory("Artisan Dupattas & Stoles");
+        Category festiveLehengas = getOrCreateCategory("Festive Lehengas");
+
+        List<SareeSeed> premiumCouture = List.of(
+                new SareeSeed(
+                        "Maharaja Ivory Raw Silk Zardozi Sherwani",
+                        "Handcrafted pure Tussar-silk ivory groom sherwani embellished with antique dabka zari, mandarin collar, and emerald tissue stole.",
+                        new BigDecimal("68500.00"), 6, mensSherwanis,
+                        "/images/couture/mens-sherwani-ivory.jpg", "MEN", "Bridal"
+                ),
+                new SareeSeed(
+                        "Nizam Emerald Silk Achkan Sherwani Set",
+                        "Regal tailored Achkan jacket in rich raw silk paired with hand-turned brass heirloom buttons and ivory churidar.",
+                        new BigDecimal("54999.00"), 7, mensSherwanis,
+                        "/images/couture/mens-sherwani-ivory.jpg", "MEN", "Wedding Guest"
+                ),
+                new SareeSeed(
+                        "Jodhpur Midnight Velvet Bandhgala Suit",
+                        "Structured midnight-maroon micro-velvet Jodhpur Bandhgala jacket with hand-embroidered collar motifs and tailored trousers.",
+                        new BigDecimal("42999.00"), 9, mensBandhgalas,
+                        "/images/couture/mens-bandhgala-velvet.jpg", "MEN", "Wedding Guest"
+                ),
+                new SareeSeed(
+                        "Varanasi Katan Brocade Nehru Bundi & Silk Kurta",
+                        "Bottle-green mulberry silk straight kurta layered under a handwoven Banarasi katan brocade waist-coat.",
+                        new BigDecimal("28499.00"), 14, mensBandhgalas,
+                        "/images/couture/mens-bandhgala-velvet.jpg", "MEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Surya Pure Mulberry Silk Temple Kurta Dhoti Set",
+                        "Lustrous champagne-ivory mulberry silk temple kurta with gold zari selvedge and tailored pleated dhoti.",
+                        new BigDecimal("19999.00"), 16, mensBandhgalas,
+                        "/images/couture/mens-sherwani-ivory.jpg", "MEN", "Puja & Temple"
+                ),
+                new SareeSeed(
+                        "Sozni Handwoven Crimson & Gold Kani Pashmina Shawl",
+                        "Heirloom Kashmiri Kani Pashmina shawl in deep vermilion and antique gold paisley weave — styled for both men and women.",
+                        new BigDecimal("46500.00"), 8, artisanStoles,
+                        "/images/couture/kani-pashmina-shawl.jpg", "UNISEX", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Banarasi Antique Zari Groom & Bride Doshaala Veil",
+                        "Pure kadwa-woven Banarasi organza & silk heirloom wrap crafted for wedding ceremonies and festive draping.",
+                        new BigDecimal("26999.00"), 11, artisanStoles,
+                        "/images/sarees/banarasi-emerald.jpg", "UNISEX", "Bridal"
+                ),
+                new SareeSeed(
+                        "Zardozi Crimson Heritage Bridal Lehenga Ensemble",
+                        "Monumental 16-kali raw silk bridal lehenga adorned with zardozi marodi borders and dual organza dupattas.",
+                        new BigDecimal("74999.00"), 4, festiveLehengas,
+                        "/images/sarees/patola-ruby.jpg", "WOMEN", "Bridal"
+                ),
+                new SareeSeed(
+                        "Kanjeevaram Temple Gold Tissue Festive Lehenga",
+                        "Skirt and choli crafted from pure korvai Kanchipuram tissue silk in rosewood gold with antique zari buttis.",
+                        new BigDecimal("51499.00"), 7, festiveLehengas,
+                        "/images/sarees/kanchipuram-rose.jpg", "WOMEN", "Festive & Diwali"
+                )
+        );
+
+        int inserted = seedCollectionList(premiumCouture);
+        if (inserted > 0) {
+            log.info("Seeded {} Men's, Women's & Unisex luxury couture pieces into catalog.", inserted);
+        }
+    }
+
+    private int seedCollectionList(List<SareeSeed> seeds) {
         int inserted = 0;
-        for (SareeSeed seed : curatedSarees) {
+        for (SareeSeed seed : seeds) {
             if (!productRepository.existsByNameIgnoreCase(seed.name)) {
                 Product product = new Product();
                 product.setName(seed.name);
@@ -192,6 +270,8 @@ public class DataInitializer implements CommandLineRunner {
                 product.setPrice(seed.price);
                 product.setStock(seed.stock);
                 product.setCategory(seed.category);
+                product.setAudience(seed.audience);
+                product.setOccasion(seed.occasion);
 
                 ProductImage image = new ProductImage();
                 image.setProduct(product);
@@ -202,9 +282,7 @@ public class DataInitializer implements CommandLineRunner {
                 inserted++;
             }
         }
-        if (inserted > 0) {
-            log.info("Seeded {} unique luxury rich sarees into catalog.", inserted);
-        }
+        return inserted;
     }
 
     private Category getOrCreateCategory(String categoryName) {
@@ -288,6 +366,15 @@ public class DataInitializer implements CommandLineRunner {
             product.setPrice(seed.price);
             product.setStock(seed.stock);
             product.setCategory(savedCategory);
+            product.setAudience("WOMEN");
+            String lower = (categoryName + " " + seed.name).toLowerCase();
+            if (lower.contains("bridal") || lower.contains("lehenga") || lower.contains("kanjivaram")) {
+                product.setOccasion("Bridal");
+            } else if (lower.contains("chanderi") || lower.contains("anarkali") || lower.contains("kurta")) {
+                product.setOccasion("Puja & Temple");
+            } else {
+                product.setOccasion("Festive & Diwali");
+            }
 
             ProductImage image = new ProductImage();
             image.setProduct(product);
@@ -300,5 +387,14 @@ public class DataInitializer implements CommandLineRunner {
 
     private record ProductSeed(String name, String description, BigDecimal price, int stock, String imageUrl) {}
 
-    private record SareeSeed(String name, String description, BigDecimal price, int stock, Category category, String imageUrl) {}
+    private record SareeSeed(
+            String name,
+            String description,
+            BigDecimal price,
+            int stock,
+            Category category,
+            String imageUrl,
+            String audience,
+            String occasion
+    ) {}
 }

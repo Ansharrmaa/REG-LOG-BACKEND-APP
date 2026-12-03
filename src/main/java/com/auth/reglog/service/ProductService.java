@@ -65,7 +65,7 @@ public class ProductService {
      */
     @Transactional(readOnly = true)
     public List<ProductResponse> getAllProducts(String category, Long categoryId) {
-        return getAllProducts(category, categoryId, null, null, null, null, null);
+        return getAllProducts(category, categoryId, null, null, null, null, null, null, null);
     }
 
     /**
@@ -81,6 +81,24 @@ public class ProductService {
             Boolean inStockOnly,
             String sort
     ) {
+        return getAllProducts(category, categoryId, query, minPrice, maxPrice, inStockOnly, sort, null, null);
+    }
+
+    /**
+     * Returns products filtered by category, query, price band, availability, sort order, audience (WOMEN/MEN/UNISEX), and occasion.
+     */
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAllProducts(
+            String category,
+            Long categoryId,
+            String query,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean inStockOnly,
+            String sort,
+            String audience,
+            String occasion
+    ) {
         List<Product> products;
 
         if (category != null && !category.isBlank()) {
@@ -93,11 +111,30 @@ public class ProductService {
 
         Stream<Product> stream = products.stream();
 
+        if (audience != null && !audience.isBlank() && !"ALL".equalsIgnoreCase(audience.trim())) {
+            String targetAudience = audience.trim().toUpperCase(Locale.ROOT);
+            stream = stream.filter(p -> {
+                String itemAudience = p.getAudience() != null ? p.getAudience().toUpperCase(Locale.ROOT) : "WOMEN";
+                if ("WOMEN".equals(targetAudience) || "MEN".equals(targetAudience)) {
+                    return targetAudience.equals(itemAudience) || "UNISEX".equals(itemAudience);
+                }
+                return targetAudience.equals(itemAudience);
+            });
+        }
+
+        if (occasion != null && !occasion.isBlank() && !"ALL".equalsIgnoreCase(occasion.trim())) {
+            String targetOccasion = occasion.trim().toLowerCase(Locale.ROOT);
+            stream = stream.filter(p ->
+                    p.getOccasion() != null && p.getOccasion().trim().toLowerCase(Locale.ROOT).equals(targetOccasion)
+            );
+        }
+
         if (query != null && !query.isBlank()) {
             String needle = query.trim().toLowerCase(Locale.ROOT);
             stream = stream.filter(p ->
                     (p.getName() != null && p.getName().toLowerCase(Locale.ROOT).contains(needle)) ||
                     (p.getDescription() != null && p.getDescription().toLowerCase(Locale.ROOT).contains(needle)) ||
+                    (p.getOccasion() != null && p.getOccasion().toLowerCase(Locale.ROOT).contains(needle)) ||
                     (p.getCategory() != null && p.getCategory().getName() != null
                             && p.getCategory().getName().toLowerCase(Locale.ROOT).contains(needle))
             );
@@ -151,7 +188,9 @@ public class ProductService {
                 product.getStock(),
                 product.getCategory().getName(),
                 product.getCategory().getId(),
-                imageUrls
+                imageUrls,
+                product.getAudience() != null ? product.getAudience() : "WOMEN",
+                product.getOccasion()
         );
     }
 }

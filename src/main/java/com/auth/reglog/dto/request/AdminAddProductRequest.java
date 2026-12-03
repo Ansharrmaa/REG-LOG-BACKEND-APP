@@ -30,6 +30,9 @@ public class AdminAddProductRequest {
     @NotBlank(message = "Image link is required")
     private String imageUrl;
 
+    private String audience;
+    private String occasion;
+
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
     public String getDescription() { return description; }
@@ -44,4 +47,8 @@ public class AdminAddProductRequest {
     public void setCategory(String category) { this.category = category; }
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public String getAudience() { return audience; }
+    public void setAudience(String audience) { this.audience = audience; }
+    public String getOccasion() { return occasion; }
+    public void setOccasion(String occasion) { this.occasion = occasion; }
 }
