@@ -110,6 +110,11 @@ app:
   google:
     client-id: ${GOOGLE_CLIENT_ID:}
 
+  rag:
+    space-url: ${RAG_SPACE_URL:}
+    api-secret: ${RAG_API_SECRET:}
+    timeout-ms: ${RAG_TIMEOUT_MS:15000}
+
 logging:
   level:
     com.auth.reglog: INFO

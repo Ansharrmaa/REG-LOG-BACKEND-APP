@@ -10,7 +10,9 @@ import com.auth.reglog.exception.AuthException;
 import com.auth.reglog.repository.CartItemRepository;
 import com.auth.reglog.repository.CategoryRepository;
 import com.auth.reglog.repository.ProductRepository;
+import com.auth.reglog.service.RagChatService;
 import com.auth.reglog.service.StockAlertService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,15 +31,25 @@ public class AdminProductService {
     private final CategoryRepository categoryRepository;
     private final CartItemRepository cartItemRepository;
     private final StockAlertService stockAlertService;
+    private final ObjectProvider<RagChatService> ragChatServiceProvider;
 
     public AdminProductService(ProductRepository productRepository,
                                CategoryRepository categoryRepository,
                                CartItemRepository cartItemRepository,
-                               StockAlertService stockAlertService) {
+                               StockAlertService stockAlertService,
+                               ObjectProvider<RagChatService> ragChatServiceProvider) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.cartItemRepository = cartItemRepository;
         this.stockAlertService = stockAlertService;
+        this.ragChatServiceProvider = ragChatServiceProvider;
+    }
+
+    private void triggerRagCatalogSync() {
+        RagChatService rag = ragChatServiceProvider != null ? ragChatServiceProvider.getIfAvailable() : null;
+        if (rag != null) {
+            rag.syncCatalogAsync();
+        }
     }
 
     @Transactional
@@ -72,6 +84,7 @@ public class AdminProductService {
         applyImagesToProduct(product, incomingUrls);
 
         Product saved = productRepository.save(product);
+        triggerRagCatalogSync();
 
         return toProductResponse(saved);
     }
@@ -137,6 +150,7 @@ public class AdminProductService {
             int notifiedCount = stockAlertService.notifyPendingSubscribersOnRestock(saved);
             response.setNotifiedSubscribersCount(notifiedCount);
         }
+        triggerRagCatalogSync();
         return response;
     }
 
@@ -206,6 +220,7 @@ public class AdminProductService {
         product.setDeleted(true);
         product.setStock(0);
         productRepository.save(product);
+        triggerRagCatalogSync();
     }
 
     private Category resolveCategory(Long categoryId, String categoryName) {

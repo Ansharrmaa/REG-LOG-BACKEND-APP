@@ -12,6 +12,7 @@ import com.auth.reglog.security.JwtTokenProvider;
 import com.auth.reglog.service.CartService;
 import com.auth.reglog.service.EmailService;
 import com.auth.reglog.service.GoogleAuthService;
+import com.auth.reglog.service.RagChatService;
 import com.auth.reglog.service.payment.OrderFulfillmentService;
 import com.auth.reglog.service.payment.OrderService;
 import com.auth.reglog.service.payment.PaymentService;
@@ -36,7 +37,11 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sun.net.httpserver.HttpServer;
+import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -71,6 +76,7 @@ class EcommerceIntegrationTest {
     @Autowired private EmailService emailService;
     @Autowired private JwtTokenProvider jwtTokenProvider;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private RagChatService ragChatService;
     @MockitoSpyBean private GoogleAuthService googleAuthService;
     @MockitoBean private JavaMailSender javaMailSender;
 
@@ -636,5 +642,99 @@ class EcommerceIntegrationTest {
                 .andExpect(jsonPath("$.data.audience").value("WOMEN"))
                 .andExpect(jsonPath("$.data.occasion").value("Bridal"))
                 .andExpect(jsonPath("$.data.imageUrls", hasSize(3)));
+    }
+
+    @Test
+    @DisplayName("RAG Chatbot supports guest local DB fallback, admin catalog sync, and external HF Space proxy")
+    void ragConciergeLocalAndHuggingFaceSpaceProxyFlow() throws Exception {
+        // 1. Blank query rejected with 400
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"   \"}"))
+                .andExpect(status().isBadRequest());
+
+        // 2. Guest shipping policy query works via local DB RAG fallback
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"What is the shipping and return policy?\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("local-db-rag"))
+                .andExpect(jsonPath("$.data.reply", containsStringIgnoringCase("7-day")))
+                .andExpect(jsonPath("$.data.sources", hasItem("shipping-and-returns")));
+
+        // 3. Guest catalog query returns grounded DB products
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Show me emerald sherwani options\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.products", hasSize(greaterThanOrEqualTo(1))));
+
+        // 4. Non-admin blocked from /admin/chat/sync
+        mockMvc.perform(post("/admin/chat/sync")
+                        .cookie(new Cookie("authToken", customerJwt)))
+                .andExpect(status().isForbidden());
+
+        // 5. Simulate external Hugging Face Docker Space server
+        HttpServer mockHfSpace = HttpServer.create(new InetSocketAddress(0), 0);
+        mockHfSpace.createContext("/sync-catalog", exchange -> {
+            String secret = exchange.getRequestHeaders().getFirst("X-RAG-Secret");
+            int code = "hf-test-secret".equals(secret) ? 200 : 403;
+            byte[] bytes = "{\"status\":\"indexed\",\"totalChunks\":36}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(code, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+        mockHfSpace.createContext("/ask", exchange -> {
+            String secret = exchange.getRequestHeaders().getFirst("X-RAG-Secret");
+            int code = "hf-test-secret".equals(secret) ? 200 : 403;
+            byte[] bytes = """
+                    {
+                      "reply": "Curated directly from our Hugging Face Space RAG index for your occasion.",
+                      "mode": "hf-rag-space",
+                      "sources": ["product-15", "bespoke-tailoring"],
+                      "products": [
+                        {
+                          "id": 15,
+                          "name": "Nizam Emerald Silk Achkan Sherwani Set",
+                          "price": 54999,
+                          "stock": 7,
+                          "categoryName": "Men's Royal Sherwanis",
+                          "url": "/products/15"
+                        }
+                      ]
+                    }
+                    """.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", "application/json");
+            exchange.sendResponseHeaders(code, bytes.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(bytes);
+            }
+        });
+        mockHfSpace.start();
+
+        try {
+            int port = mockHfSpace.getAddress().getPort();
+            ragChatService.setSpaceConfigForTest("http://localhost:" + port, "hf-test-secret");
+
+            mockMvc.perform(post("/admin/chat/sync")
+                            .cookie(new Cookie("authToken", adminJwt)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.spaceConfigured").value(true))
+                    .andExpect(jsonPath("$.data.totalChunks").value(36));
+
+            mockMvc.perform(post("/api/chat")
+                            .cookie(new Cookie("authToken", customerJwt))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"message\":\"Suggest wedding wear\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.mode").value("hf-rag-space"))
+                    .andExpect(jsonPath("$.data.reply", containsString("Hugging Face Space RAG")))
+                    .andExpect(jsonPath("$.data.products[0].id").value(15));
+        } finally {
+            ragChatService.setSpaceConfigForTest("", "");
+            mockHfSpace.stop(0);
+        }
     }
 }

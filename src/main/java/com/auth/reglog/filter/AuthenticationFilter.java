@@ -141,10 +141,14 @@ public class AuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean isPublicCatalogRead(HttpServletRequest request, String path) {
+        if ("POST".equalsIgnoreCase(request.getMethod()) && path.equals("/api/chat")) {
+            return true;
+        }
         return "GET".equalsIgnoreCase(request.getMethod()) &&
                (path.equals("/api/products") ||
                 path.startsWith("/api/products/") ||
                 path.equals("/api/categories") ||
+                path.equals("/api/chat/status") ||
                 path.equals("/api/addresses/serviceability") ||
                 path.startsWith("/uploads/"));
     }
