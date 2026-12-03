@@ -26,6 +26,9 @@ public class JwtConfig {
     @Value("${app.jwt.cookie-secure}")
     private boolean cookieSecure;
 
+    @Value("${app.jwt.cookie-same-site:}")
+    private String cookieSameSite;
+
     @PostConstruct
     public void validate() {
         if (secret == null || secret.isBlank()) {
@@ -70,5 +73,12 @@ public class JwtConfig {
 
     public boolean isCookieSecure() {
         return cookieSecure;
+    }
+
+    public String getCookieSameSite() {
+        if (cookieSameSite != null && !cookieSameSite.isBlank()) {
+            return cookieSameSite.trim();
+        }
+        return cookieSecure ? "None" : "Lax";
     }
 }

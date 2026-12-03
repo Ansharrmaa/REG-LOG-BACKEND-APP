@@ -114,14 +114,16 @@ public class ApiAuthController {
         // Send HttpOnly cookie named authToken
         cookieUtil.addAuthCookie(response, tokenStr, 3600);
 
-        return ResponseEntity.ok(new AuthResponse(
+        AuthResponse authRes = new AuthResponse(
                 user.getId(),
                 user.getUsername(),
                 roleStr,
                 user.getEmail(),
                 user.getFullName(),
                 user.getMobileNumber()
-        ));
+        );
+        authRes.setAccessToken(tokenStr);
+        return ResponseEntity.ok(authRes);
     }
 
     @GetMapping("/google-client-id")
@@ -147,14 +149,16 @@ public class ApiAuthController {
         tokenRepository.save(tokenEntity);
         cookieUtil.addAuthCookie(response, tokenStr, 3600);
 
-        return ResponseEntity.ok(new AuthResponse(
+        AuthResponse authRes = new AuthResponse(
                 user.getId(),
                 user.getUsername(),
                 roleStr,
                 user.getEmail(),
                 user.getFullName(),
                 user.getMobileNumber()
-        ));
+        );
+        authRes.setAccessToken(tokenStr);
+        return ResponseEntity.ok(authRes);
     }
 
     /**
@@ -176,6 +180,13 @@ public class ApiAuthController {
                     .map(Cookie::getValue)
                     .findFirst()
                     .orElse(null);
+        }
+
+        if ((token == null || token.isBlank())) {
+            String authHeader = request.getHeader("Authorization");
+            if (authHeader != null && authHeader.startsWith("Bearer ")) {
+                token = authHeader.substring(7).trim();
+            }
         }
 
         if (token != null && !token.isBlank()) {

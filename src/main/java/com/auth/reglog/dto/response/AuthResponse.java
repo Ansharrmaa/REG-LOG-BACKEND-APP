@@ -15,6 +15,7 @@ public class AuthResponse {
     private String fullName;
     private String mobileNumber;
     private String message;
+    private String accessToken;
 
     public AuthResponse() {
     }
@@ -73,5 +74,13 @@ public class AuthResponse {
 
     public void setMessage(String message) {
         this.message = message;
+    }
+
+    public String getAccessToken() {
+        return accessToken;
+    }
+
+    public void setAccessToken(String accessToken) {
+        this.accessToken = accessToken;
     }
 }

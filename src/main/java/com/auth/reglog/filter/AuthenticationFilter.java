@@ -201,10 +201,24 @@ public class AuthenticationFilter extends OncePerRequestFilter {
     }
 
     private boolean isAllowedOrigin(String origin) {
-        if (allowedOrigins == null) return false;
+        if (allowedOrigins == null || origin == null) return false;
         return Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
-                .anyMatch(allowed -> allowed.equalsIgnoreCase(origin) || allowed.equals("*"));
+                .filter(s -> !s.isEmpty())
+                .anyMatch(allowed -> matchesOriginPattern(allowed, origin));
+    }
+
+    private boolean matchesOriginPattern(String pattern, String origin) {
+        if (pattern.equals("*") || pattern.equalsIgnoreCase(origin)) {
+            return true;
+        }
+        if (!pattern.contains("*")) {
+            return false;
+        }
+        String regex = "^" + java.util.regex.Pattern.quote(pattern).replace("*", "\\E.*\\Q") + "$";
+        return java.util.regex.Pattern.compile(regex, java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(origin)
+                .matches();
     }
 
     private void sendJsonError(HttpServletResponse response, int status, String message) throws IOException {

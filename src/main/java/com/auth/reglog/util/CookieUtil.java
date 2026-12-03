@@ -23,21 +23,12 @@ public class CookieUtil {
      * Set the authToken HttpOnly cookie with the given JWT value.
      */
     public void addAuthCookie(HttpServletResponse response, String token, int maxAgeSeconds) {
-        // Standard Servlet Cookie
-        Cookie servletCookie = new Cookie("authToken", token);
-        servletCookie.setHttpOnly(true);
-        servletCookie.setSecure(jwtConfig.isCookieSecure());
-        servletCookie.setPath("/");
-        servletCookie.setMaxAge(maxAgeSeconds);
-        response.addCookie(servletCookie);
-
-        // Spring ResponseCookie for modern browsers (SameSite attribute)
         ResponseCookie cookie = ResponseCookie.from("authToken", token)
                 .httpOnly(true)
                 .secure(jwtConfig.isCookieSecure())
                 .path("/")
                 .maxAge(maxAgeSeconds)
-                .sameSite("Lax")
+                .sameSite(jwtConfig.getCookieSameSite())
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
@@ -46,19 +37,12 @@ public class CookieUtil {
      * Clear the authToken cookie in the browser.
      */
     public void clearAuthCookie(HttpServletResponse response) {
-        Cookie servletCookie = new Cookie("authToken", "");
-        servletCookie.setHttpOnly(true);
-        servletCookie.setSecure(jwtConfig.isCookieSecure());
-        servletCookie.setPath("/");
-        servletCookie.setMaxAge(0);
-        response.addCookie(servletCookie);
-
         ResponseCookie cookie = ResponseCookie.from("authToken", "")
                 .httpOnly(true)
                 .secure(jwtConfig.isCookieSecure())
                 .path("/")
                 .maxAge(0)
-                .sameSite("Lax")
+                .sameSite(jwtConfig.getCookieSameSite())
                 .build();
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }

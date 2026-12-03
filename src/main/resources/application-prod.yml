@@ -7,7 +7,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: update
 
   flyway:
     enabled: true
@@ -17,6 +17,7 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     cookie-secure: ${COOKIE_SECURE:true}
+    cookie-same-site: ${COOKIE_SAME_SITE:None}
 
   admin:
     password: ${ADMIN_PASSWORD}

@@ -35,6 +35,7 @@ target/
 # Logs
 *.log
 logs/
+uploads/
 
 # macOS
 .DS_Store
