@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -136,14 +137,22 @@ public class ProductService {
         }
 
         if (query != null && !query.isBlank()) {
-            String needle = query.trim().toLowerCase(Locale.ROOT);
-            stream = stream.filter(p ->
-                    (p.getName() != null && p.getName().toLowerCase(Locale.ROOT).contains(needle)) ||
-                    (p.getDescription() != null && p.getDescription().toLowerCase(Locale.ROOT).contains(needle)) ||
-                    (p.getOccasion() != null && p.getOccasion().toLowerCase(Locale.ROOT).contains(needle)) ||
-                    (p.getCategory() != null && p.getCategory().getName() != null
-                            && p.getCategory().getName().toLowerCase(Locale.ROOT).contains(needle))
-            );
+            String[] tokens = Arrays.stream(query.trim().toLowerCase(Locale.ROOT).split("\\s+"))
+                    .filter(t -> !t.isBlank())
+                    .toArray(String[]::new);
+            if (tokens.length > 0) {
+                stream = stream.filter(p -> {
+                    String haystack = String.join(" ",
+                            p.getName() != null ? p.getName() : "",
+                            p.getDescription() != null ? p.getDescription() : "",
+                            p.getOccasion() != null ? p.getOccasion() : "",
+                            p.getAudience() != null ? p.getAudience() : "",
+                            p.getCategory() != null && p.getCategory().getName() != null
+                                    ? p.getCategory().getName() : ""
+                    ).toLowerCase(Locale.ROOT);
+                    return Arrays.stream(tokens).allMatch(haystack::contains);
+                });
+            }
         }
 
         if (minPrice != null) {

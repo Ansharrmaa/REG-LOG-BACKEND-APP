@@ -537,4 +537,15 @@ class EcommerceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reviewCount").value(0));
     }
+
+    @Test
+    @DisplayName("Multi-token search matches all keywords across name, category, audience, and occasion")
+    void multiTokenCatalogSearchAndScoping() throws Exception {
+        mockMvc.perform(get("/api/products")
+                        .param("q", "emerald sherwani")
+                        .param("audience", "MEN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products", hasSize(greaterThanOrEqualTo(1))))
+                .andExpect(jsonPath("$.products[*].name", hasItem(containsStringIgnoringCase("Emerald"))));
+    }
 }
