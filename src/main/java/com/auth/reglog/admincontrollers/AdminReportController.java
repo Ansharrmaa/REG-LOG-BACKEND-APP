@@ -2,6 +2,7 @@ package com.auth.reglog.admincontrollers;
 
 import com.auth.reglog.adminservices.AdminReportService;
 import com.auth.reglog.dto.response.AdminBusinessReportResponse;
+import com.auth.reglog.dto.response.AdminTimeSeriesReportResponse;
 import com.auth.reglog.dto.response.ApiResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -46,5 +47,13 @@ public class AdminReportController {
     public ResponseEntity<ApiResponse> overallReport() {
         AdminBusinessReportResponse report = adminReportService.getOverallReport();
         return ResponseEntity.ok(ApiResponse.of("Overall business report generated", report));
+    }
+
+    @GetMapping("/timeseries")
+    public ResponseEntity<ApiResponse> timeSeriesReport(
+            @RequestParam(name = "period", defaultValue = "OVERALL") String period
+    ) {
+        AdminTimeSeriesReportResponse report = adminReportService.getTimeSeriesReport(period);
+        return ResponseEntity.ok(ApiResponse.of("Time-series analytics generated", report));
     }
 }

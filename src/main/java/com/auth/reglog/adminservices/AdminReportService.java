@@ -2,6 +2,11 @@ package com.auth.reglog.adminservices;
 
 import com.auth.reglog.dto.response.AdminBusinessReportResponse;
 import com.auth.reglog.dto.response.AdminBusinessReportResponse.AdminCategorySaleResponse;
+import com.auth.reglog.dto.response.AdminTimeSeriesReportResponse;
+import com.auth.reglog.dto.response.AdminTimeSeriesReportResponse.TimeSeriesBucket;
+import com.auth.reglog.entity.Order;
+import com.auth.reglog.entity.OrderItem;
+import com.auth.reglog.entity.OrderStatus;
 import com.auth.reglog.exception.AuthException;
 import com.auth.reglog.repository.OrderRepository;
 import org.springframework.http.HttpStatus;
@@ -9,11 +14,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Admin business intelligence service.
@@ -94,6 +105,158 @@ public class AdminReportService {
             orderRepository.countOverallSuccessfulOrders(),
             orderRepository.sumOverallCategorySales()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public AdminTimeSeriesReportResponse getTimeSeriesReport(String period) {
+        String normalized = period != null ? period.trim().toUpperCase(Locale.ROOT) : "OVERALL";
+        LocalDate today = LocalDate.now(REPORT_ZONE);
+        Map<String, BucketAccumulator> buckets = new LinkedHashMap<>();
+        List<Order> windowOrders;
+        String label;
+
+        switch (normalized) {
+            case "DAILY" -> {
+                LocalDate startDay = today.minusDays(6);
+                DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+                for (int i = 0; i < 7; i++) {
+                    buckets.put(startDay.plusDays(i).format(dayFmt), new BucketAccumulator());
+                }
+                Instant start = startDay.atStartOfDay(REPORT_ZONE).toInstant();
+                Instant end = today.plusDays(1).atStartOfDay(REPORT_ZONE).toInstant();
+                windowOrders = orderRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(start, end);
+                for (Order o : windowOrders) {
+                    if (o.getStatus() == OrderStatus.SUCCESS) {
+                        String key = o.getCreatedAt().atZone(REPORT_ZONE).toLocalDate().format(dayFmt);
+                        buckets.computeIfAbsent(key, k -> new BucketAccumulator()).add(o);
+                    }
+                }
+                label = "Last 7 Days (" + startDay.format(dayFmt) + " – " + today.format(dayFmt) + ")";
+            }
+            case "MONTHLY" -> {
+                YearMonth endMonth = YearMonth.from(today);
+                YearMonth startMonth = endMonth.minusMonths(5);
+                DateTimeFormatter monthFmt = DateTimeFormatter.ofPattern("MMM yy", Locale.ENGLISH);
+                for (int i = 0; i < 6; i++) {
+                    buckets.put(startMonth.plusMonths(i).format(monthFmt), new BucketAccumulator());
+                }
+                Instant start = startMonth.atDay(1).atStartOfDay(REPORT_ZONE).toInstant();
+                Instant end = endMonth.plusMonths(1).atDay(1).atStartOfDay(REPORT_ZONE).toInstant();
+                windowOrders = orderRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(start, end);
+                for (Order o : windowOrders) {
+                    if (o.getStatus() == OrderStatus.SUCCESS) {
+                        String key = YearMonth.from(o.getCreatedAt().atZone(REPORT_ZONE).toLocalDate()).format(monthFmt);
+                        buckets.computeIfAbsent(key, k -> new BucketAccumulator()).add(o);
+                    }
+                }
+                label = "6-Month Trend";
+            }
+            case "YEARLY" -> {
+                int year = today.getYear();
+                DateTimeFormatter shortMonthFmt = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH);
+                for (int m = 1; m <= 12; m++) {
+                    buckets.put(YearMonth.of(year, m).format(shortMonthFmt), new BucketAccumulator());
+                }
+                LocalDate jan1 = LocalDate.of(year, 1, 1);
+                Instant start = jan1.atStartOfDay(REPORT_ZONE).toInstant();
+                Instant end = jan1.plusYears(1).atStartOfDay(REPORT_ZONE).toInstant();
+                windowOrders = orderRepository.findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(start, end);
+                for (Order o : windowOrders) {
+                    if (o.getStatus() == OrderStatus.SUCCESS) {
+                        String key = YearMonth.from(o.getCreatedAt().atZone(REPORT_ZONE).toLocalDate()).format(shortMonthFmt);
+                        buckets.computeIfAbsent(key, k -> new BucketAccumulator()).add(o);
+                    }
+                }
+                label = "Year " + year + " (Jan – Dec)";
+            }
+            default -> {
+                normalized = "OVERALL";
+                windowOrders = orderRepository.findAllByOrderByCreatedAtAsc();
+                DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
+                // Show recent 7 days plus any earlier active dates collapsed cleanly when sparse
+                LocalDate minBucketDay = today.minusDays(6);
+                for (int i = 0; i < 7; i++) {
+                    buckets.put(minBucketDay.plusDays(i).format(dayFmt), new BucketAccumulator());
+                }
+                for (Order o : windowOrders) {
+                    if (o.getStatus() == OrderStatus.SUCCESS) {
+                        LocalDate orderDay = o.getCreatedAt().atZone(REPORT_ZONE).toLocalDate();
+                        String key = orderDay.isBefore(minBucketDay) ? "Earlier" : orderDay.format(dayFmt);
+                        if ("Earlier".equals(key) && !buckets.containsKey("Earlier")) {
+                            Map<String, BucketAccumulator> reordered = new LinkedHashMap<>();
+                            reordered.put("Earlier", new BucketAccumulator());
+                            reordered.putAll(buckets);
+                            buckets = reordered;
+                        }
+                        buckets.get(key).add(o);
+                    }
+                }
+                label = "All-Time Realized Trend";
+            }
+        }
+
+        BigDecimal totalRevenue = BigDecimal.ZERO;
+        long successCount = 0;
+        long failedCount = 0;
+        long cancelledCount = 0;
+        long pendingCount = 0;
+
+        for (Order o : windowOrders) {
+            OrderStatus st = o.getStatus();
+            if (st == OrderStatus.SUCCESS) {
+                successCount++;
+                totalRevenue = totalRevenue.add(o.getTotalAmount() != null ? o.getTotalAmount() : BigDecimal.ZERO);
+            } else if (st == OrderStatus.PAYMENT_FAILED || st == OrderStatus.EXPIRED) {
+                failedCount++;
+            } else if (st == OrderStatus.CANCELLED || st == OrderStatus.REFUNDED || st == OrderStatus.REFUND_REQUIRED) {
+                cancelledCount++;
+            } else {
+                pendingCount++;
+            }
+        }
+
+        long attempted = windowOrders.size();
+        BigDecimal aov = successCount > 0
+                ? totalRevenue.divide(BigDecimal.valueOf(successCount), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+        double convPct = attempted > 0
+                ? Math.round((successCount * 1000.0) / attempted) / 10.0
+                : 0.0;
+
+        List<TimeSeriesBucket> points = new ArrayList<>();
+        buckets.forEach((k, acc) ->
+                points.add(new TimeSeriesBucket(k, acc.revenue, acc.orderCount, acc.itemsSold))
+        );
+
+        AdminTimeSeriesReportResponse res = new AdminTimeSeriesReportResponse();
+        res.setPeriodType(normalized);
+        res.setPeriodLabel(label);
+        res.setTotalRevenue(totalRevenue);
+        res.setAverageOrderValue(aov);
+        res.setSuccessOrders(successCount);
+        res.setFailedOrders(failedCount);
+        res.setCancelledOrders(cancelledCount);
+        res.setPendingOrders(pendingCount);
+        res.setTotalAttemptedOrders(attempted);
+        res.setConversionRatePct(convPct);
+        res.setPoints(points);
+        return res;
+    }
+
+    private static class BucketAccumulator {
+        BigDecimal revenue = BigDecimal.ZERO;
+        long orderCount = 0;
+        long itemsSold = 0;
+
+        void add(Order o) {
+            revenue = revenue.add(o.getTotalAmount() != null ? o.getTotalAmount() : BigDecimal.ZERO);
+            orderCount++;
+            if (o.getItems() != null) {
+                for (OrderItem item : o.getItems()) {
+                    itemsSold += item.getQuantity();
+                }
+            }
+        }
     }
 
     private AdminBusinessReportResponse buildReport(

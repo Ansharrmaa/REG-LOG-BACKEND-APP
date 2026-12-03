@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public class AdminAddProductRequest {
 
@@ -27,8 +28,8 @@ public class AdminAddProductRequest {
     private Long categoryId;
     private String category;
 
-    @NotBlank(message = "Image link is required")
     private String imageUrl;
+    private List<String> imageUrls;
 
     private String audience;
     private String occasion;
@@ -47,6 +48,8 @@ public class AdminAddProductRequest {
     public void setCategory(String category) { this.category = category; }
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public List<String> getImageUrls() { return imageUrls; }
+    public void setImageUrls(List<String> imageUrls) { this.imageUrls = imageUrls; }
     public String getAudience() { return audience; }
     public void setAudience(String audience) { this.audience = audience; }
     public String getOccasion() { return occasion; }

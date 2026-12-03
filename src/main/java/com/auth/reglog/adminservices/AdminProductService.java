@@ -65,10 +65,11 @@ public class AdminProductService {
             product.setOccasion(req.getOccasion().trim());
         }
 
-        ProductImage img = new ProductImage();
-        img.setProduct(product);
-        img.setImageUrl(req.getImageUrl().trim());
-        product.getImages().add(img);
+        List<String> incomingUrls = normalizeImageUrls(req.getImageUrls(), req.getImageUrl());
+        if (incomingUrls.isEmpty()) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "At least one product image link is required");
+        }
+        applyImagesToProduct(product, incomingUrls);
 
         Product saved = productRepository.save(product);
 
@@ -125,25 +126,9 @@ public class AdminProductService {
             product.setCategory(resolveCategory(req.getCategoryId(), req.getCategory()));
         }
 
-        List<String> incomingUrls = new ArrayList<>();
-        if (req.getImageUrls() != null) {
-            for (String u : req.getImageUrls()) {
-                if (u != null && !u.isBlank()) {
-                    incomingUrls.add(u.trim());
-                }
-            }
-        } else if (req.getImageUrl() != null && !req.getImageUrl().isBlank()) {
-            incomingUrls.add(req.getImageUrl().trim());
-        }
-
+        List<String> incomingUrls = normalizeImageUrls(req.getImageUrls(), req.getImageUrl());
         if (!incomingUrls.isEmpty()) {
-            product.getImages().clear();
-            for (String url : incomingUrls) {
-                ProductImage img = new ProductImage();
-                img.setProduct(product);
-                img.setImageUrl(url);
-                product.getImages().add(img);
-            }
+            applyImagesToProduct(product, incomingUrls);
         }
 
         Product saved = productRepository.save(product);
@@ -153,6 +138,31 @@ public class AdminProductService {
             response.setNotifiedSubscribersCount(notifiedCount);
         }
         return response;
+    }
+
+    private List<String> normalizeImageUrls(List<String> imageUrls, String fallbackSingleUrl) {
+        List<String> cleaned = new ArrayList<>();
+        if (imageUrls != null) {
+            for (String u : imageUrls) {
+                if (u != null && !u.isBlank() && !cleaned.contains(u.trim())) {
+                    cleaned.add(u.trim());
+                }
+            }
+        }
+        if (cleaned.isEmpty() && fallbackSingleUrl != null && !fallbackSingleUrl.isBlank()) {
+            cleaned.add(fallbackSingleUrl.trim());
+        }
+        return cleaned;
+    }
+
+    private void applyImagesToProduct(Product product, List<String> urls) {
+        product.getImages().clear();
+        for (String url : urls) {
+            ProductImage img = new ProductImage();
+            img.setProduct(product);
+            img.setImageUrl(url);
+            product.getImages().add(img);
+        }
     }
 
     private ProductResponse toProductResponse(Product p) {

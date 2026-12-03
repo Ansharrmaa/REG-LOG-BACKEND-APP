@@ -598,4 +598,43 @@ class EcommerceIntegrationTest {
                         .cookie(new Cookie("authToken", adminJwt)))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @DisplayName("Admin time-series endpoint computes real AOV, conversion counts, and multi-image addProduct works")
+    void adminTimeSeriesAndMultiImageCatalogFlow() throws Exception {
+        mockMvc.perform(get("/admin/reports/timeseries")
+                        .param("period", "DAILY")
+                        .cookie(new Cookie("authToken", adminJwt)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.periodType").value("DAILY"))
+                .andExpect(jsonPath("$.data.points", hasSize(7)))
+                .andExpect(jsonPath("$.data.averageOrderValue").isNumber())
+                .andExpect(jsonPath("$.data.conversionRatePct").isNumber());
+
+        String multiImgProductJson = """
+                {
+                  "name": "Rajwada Crimson Bridal Saree",
+                  "description": "Multi-image handwoven silk couture bridal creation.",
+                  "price": 45999,
+                  "stock": 8,
+                  "categoryId": %d,
+                  "audience": "WOMEN",
+                  "occasion": "Bridal",
+                  "imageUrls": [
+                    "/uploads/products/primary.jpg",
+                    "/uploads/products/detail-1.jpg",
+                    "/uploads/products/detail-2.jpg"
+                  ]
+                }
+                """.formatted(saree.getCategory().getId());
+
+        mockMvc.perform(post("/admin/products")
+                        .cookie(new Cookie("authToken", adminJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(multiImgProductJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.audience").value("WOMEN"))
+                .andExpect(jsonPath("$.data.occasion").value("Bridal"))
+                .andExpect(jsonPath("$.data.imageUrls", hasSize(3)));
+    }
 }

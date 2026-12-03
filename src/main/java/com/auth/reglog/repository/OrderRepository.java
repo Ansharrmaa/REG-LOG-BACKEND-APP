@@ -78,4 +78,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
            "GROUP BY c.id, c.name " +
            "ORDER BY SUM(oi.quantity) DESC")
     List<Object[]> sumOverallCategorySales();
+
+    List<Order> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(Instant start, Instant end);
+
+    List<Order> findAllByOrderByCreatedAtAsc();
 }
