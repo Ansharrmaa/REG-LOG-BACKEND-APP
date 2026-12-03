@@ -2,124 +2,94 @@ package com.auth.reglog.controller;
 
 import com.auth.reglog.dto.request.ProductReviewRequest;
 import com.auth.reglog.dto.response.ApiResponse;
-import com.auth.reglog.entity.OrderStatus;
-import com.auth.reglog.entity.Product;
-import com.auth.reglog.entity.ProductReview;
+import com.auth.reglog.dto.response.ProductReviewsSummaryResponse;
 import com.auth.reglog.entity.User;
 import com.auth.reglog.exception.AuthException;
-import com.auth.reglog.repository.OrderRepository;
-import com.auth.reglog.repository.ProductRepository;
-import com.auth.reglog.repository.ProductReviewRepository;
+import com.auth.reglog.repository.UserRepository;
+import com.auth.reglog.service.ProductReviewService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 @RestController
 @RequestMapping("/api/products/{productId}/reviews")
 @Tag(name = "Product Reviews", description = "Verified-buyer star ratings and reviews")
 public class ProductReviewController {
 
-    private static final List<OrderStatus> PAID_STATUSES = List.of(
-            OrderStatus.SUCCESS, OrderStatus.PAID, OrderStatus.CONFIRMED
-    );
+    private final ProductReviewService productReviewService;
+    private final UserRepository userRepository;
 
-    private final ProductRepository productRepository;
-    private final ProductReviewRepository reviewRepository;
-    private final OrderRepository orderRepository;
-
-    public ProductReviewController(ProductRepository productRepository,
-                                   ProductReviewRepository reviewRepository,
-                                   OrderRepository orderRepository) {
-        this.productRepository = productRepository;
-        this.reviewRepository = reviewRepository;
-        this.orderRepository = orderRepository;
+    public ProductReviewController(ProductReviewService productReviewService,
+                                   UserRepository userRepository) {
+        this.productReviewService = productReviewService;
+        this.userRepository = userRepository;
     }
 
     @GetMapping
-    @Operation(summary = "List product reviews", description = "Returns rating summary and customer reviews for a product.")
-    @Transactional(readOnly = true)
+    @Operation(
+        summary = "List product reviews",
+        description = "Returns average rating, 5-star breakdown, verified buyer counts, and customer reviews."
+    )
     public ResponseEntity<ApiResponse> getReviews(
             @PathVariable("productId") Long productId,
             HttpServletRequest request
     ) {
-        productRepository.findByIdAndDeletedFalse(productId)
-                .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Product not found with ID: " + productId));
-
-        User currentUser = request.getAttribute("currentUser") instanceof User u ? u : null;
-        return ResponseEntity.ok(ApiResponse.of("Reviews retrieved", buildSummary(productId, currentUser)));
+        User currentUser = resolveOptionalUser(request);
+        ProductReviewsSummaryResponse summary = productReviewService.getReviewsSummary(productId, currentUser);
+        return ResponseEntity.ok(ApiResponse.of("Reviews retrieved", summary));
     }
 
     @PostMapping
-    @Operation(summary = "Submit or update review", description = "Submits a star rating & review. Verifies buyer purchase status from orders.")
-    @Transactional
+    @Operation(
+        summary = "Submit or update review",
+        description = "Submits a star rating & review. Verifies buyer purchase status from orders."
+    )
     public ResponseEntity<ApiResponse> submitReview(
             @PathVariable("productId") Long productId,
             @Valid @RequestBody ProductReviewRequest body,
             HttpServletRequest request
     ) {
-        Object attr = request.getAttribute("currentUser");
-        if (!(attr instanceof User currentUser)) {
+        User currentUser = resolveOptionalUser(request);
+        if (currentUser == null) {
             throw new AuthException(HttpStatus.UNAUTHORIZED, "Please sign in to submit a review");
         }
-
-        Product product = productRepository.findByIdAndDeletedFalse(productId)
-                .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Product not found with ID: " + productId));
-
-        boolean verified = orderRepository.hasUserPurchasedProduct(currentUser, productId, PAID_STATUSES);
-
-        ProductReview review = reviewRepository.findByProductIdAndUserId(productId, currentUser.getId())
-                .orElseGet(ProductReview::new);
-        review.setProduct(product);
-        review.setUser(currentUser);
-        review.setRating(body.getRating());
-        review.setTitle(body.getTitle() != null ? body.getTitle().trim() : null);
-        review.setComment(body.getComment().trim());
-        review.setVerifiedPurchase(verified);
-        reviewRepository.save(review);
-
-        return ResponseEntity.ok(ApiResponse.of("Review saved successfully", buildSummary(productId, currentUser)));
+        ProductReviewsSummaryResponse summary = productReviewService.submitReview(productId, currentUser, body);
+        return ResponseEntity.ok(ApiResponse.of("Review saved successfully", summary));
     }
 
-    private Map<String, Object> buildSummary(Long productId, User currentUser) {
-        List<ProductReview> reviews = reviewRepository.findByProductIdOrderByCreatedAtDesc(productId);
-        double avg = reviews.stream()
-                .mapToInt(ProductReview::getRating)
-                .average()
-                .orElse(0.0);
-        long verifiedCount = reviews.stream().filter(ProductReview::isVerifiedPurchase).count();
+    @DeleteMapping("/{reviewId}")
+    @Operation(
+        summary = "Delete a product review",
+        description = "Allows the review author or admin to remove a review."
+    )
+    public ResponseEntity<ApiResponse> deleteReview(
+            @PathVariable("productId") Long productId,
+            @PathVariable("reviewId") Long reviewId,
+            HttpServletRequest request
+    ) {
+        User currentUser = resolveOptionalUser(request);
+        if (currentUser == null) {
+            throw new AuthException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        ProductReviewsSummaryResponse summary = productReviewService.deleteReview(productId, reviewId, currentUser);
+        return ResponseEntity.ok(ApiResponse.of("Review deleted successfully", summary));
+    }
 
-        List<Map<String, Object>> reviewDtos = reviews.stream().map(r -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", r.getId());
-            m.put("authorName", r.getUser().getFullName() != null && !r.getUser().getFullName().isBlank()
-                    ? r.getUser().getFullName()
-                    : r.getUser().getUsername());
-            m.put("rating", r.getRating());
-            m.put("title", r.getTitle());
-            m.put("comment", r.getComment());
-            m.put("verifiedPurchase", r.isVerifiedPurchase());
-            m.put("createdAt", r.getCreatedAt());
-            return m;
-        }).toList();
-
-        boolean currentUserPurchased = currentUser != null
-                && orderRepository.hasUserPurchasedProduct(currentUser, productId, PAID_STATUSES);
-
-        Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("averageRating", Math.round(avg * 10.0) / 10.0);
-        summary.put("reviewCount", reviews.size());
-        summary.put("verifiedCount", verifiedCount);
-        summary.put("currentUserPurchased", currentUserPurchased);
-        summary.put("reviews", reviewDtos);
-        return summary;
+    private User resolveOptionalUser(HttpServletRequest request) {
+        Object attr = request.getAttribute("currentUser");
+        if (attr instanceof User user) {
+            return user;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated() && auth.getName() != null && !"anonymousUser".equals(auth.getName())) {
+            return userRepository.findByUsername(auth.getName()).orElse(null);
+        }
+        return null;
     }
 }

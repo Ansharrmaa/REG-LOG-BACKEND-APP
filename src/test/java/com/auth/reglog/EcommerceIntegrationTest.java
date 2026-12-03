@@ -464,4 +464,77 @@ class EcommerceIntegrationTest {
                 .andExpect(jsonPath("$.products", hasSize(greaterThanOrEqualTo(3))))
                 .andExpect(jsonPath("$.products[*].occasion", everyItem(equalTo("Bridal"))));
     }
+
+    @Test
+    @DisplayName("Patron reviews support unauthenticated reads, upsert updates, verified-buyer detection, catalog enrichment, and deletion")
+    void productReviewsLifecycleAndVerifiedBuyerTagging() throws Exception {
+        // 1. Anonymous user can read reviews summary, cannot submit a review
+        mockMvc.perform(get("/api/products/" + saree.getId() + "/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewCount").value(0))
+                .andExpect(jsonPath("$.data.averageRating").value(0.0));
+
+        mockMvc.perform(post("/api/products/" + saree.getId() + "/reviews")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("rating", 5, "comment", "Lovely fabric"))))
+                .andExpect(status().isUnauthorized());
+
+        // 2. Non-purchasing patron submits a 4-star review
+        String firstCreate = mockMvc.perform(post("/api/products/" + saree.getId() + "/reviews")
+                        .cookie(new Cookie("authToken", customerJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "rating", 4,
+                                "title", "Elegant weave",
+                                "comment", "Rich handloom pallu with crisp zari detailing."
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewCount").value(1))
+                .andExpect(jsonPath("$.data.verifiedCount").value(0))
+                .andExpect(jsonPath("$.data.averageRating").value(4.0))
+                .andExpect(jsonPath("$.data.reviews[0].verifiedPurchase").value(false))
+                .andExpect(jsonPath("$.data.reviews[0].canDelete").value(true))
+                .andReturn().getResponse().getContentAsString();
+
+        long reviewId = objectMapper.readTree(firstCreate).path("data").path("reviews").get(0).path("id").asLong();
+
+        // 3. Same patron completes a COD purchase and updates review -> automatically becomes Verified Buyer
+        cartService.addToCart(customer, saree.getId(), 1, "Standard silk finish");
+        InitiatePaymentRequest codReq = new InitiatePaymentRequest();
+        codReq.setProvider(PaymentProvider.COD);
+        codReq.setIdempotencyKey("idem-review-" + UUID.randomUUID());
+        codReq.setShippingAddress(sampleAddress());
+        paymentService.initiatePayment(customer, codReq);
+
+        mockMvc.perform(post("/api/products/" + saree.getId() + "/reviews")
+                        .cookie(new Cookie("authToken", customerJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "rating", 5,
+                                "title", "Verified Heirloom",
+                                "comment", "Delivered on time and draped beautifully at our family wedding."
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewCount").value(1))
+                .andExpect(jsonPath("$.data.verifiedCount").value(1))
+                .andExpect(jsonPath("$.data.averageRating").value(5.0))
+                .andExpect(jsonPath("$.data.currentUserPurchased").value(true))
+                .andExpect(jsonPath("$.data.reviews[0].verifiedPurchase").value(true));
+
+        // 4. Product detail and Top Rated sort reflect updated ratings
+        mockMvc.perform(get("/api/products/" + saree.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.averageRating").value(5.0))
+                .andExpect(jsonPath("$.reviewCount").value(1));
+
+        mockMvc.perform(get("/api/products").param("sort", "top_rated"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.products[0].averageRating").value(5.0));
+
+        // 5. Patron removes own review cleanly
+        mockMvc.perform(delete("/api/products/" + saree.getId() + "/reviews/" + reviewId)
+                        .cookie(new Cookie("authToken", customerJwt)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.reviewCount").value(0));
+    }
 }

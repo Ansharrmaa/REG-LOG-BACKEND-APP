@@ -4,11 +4,13 @@ import com.auth.reglog.entity.Category;
 import com.auth.reglog.entity.Coupon;
 import com.auth.reglog.entity.Product;
 import com.auth.reglog.entity.ProductImage;
+import com.auth.reglog.entity.ProductReview;
 import com.auth.reglog.entity.Role;
 import com.auth.reglog.entity.User;
 import com.auth.reglog.repository.CategoryRepository;
 import com.auth.reglog.repository.CouponRepository;
 import com.auth.reglog.repository.ProductRepository;
+import com.auth.reglog.repository.ProductReviewRepository;
 import com.auth.reglog.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +35,7 @@ public class DataInitializer implements CommandLineRunner {
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final ProductReviewRepository productReviewRepository;
     private final UserRepository userRepository;
     private final CouponRepository couponRepository;
     private final PasswordEncoder passwordEncoder;
@@ -48,11 +51,13 @@ public class DataInitializer implements CommandLineRunner {
 
     public DataInitializer(CategoryRepository categoryRepository,
                            ProductRepository productRepository,
+                           ProductReviewRepository productReviewRepository,
                            UserRepository userRepository,
                            CouponRepository couponRepository,
                            PasswordEncoder passwordEncoder) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
+        this.productReviewRepository = productReviewRepository;
         this.userRepository = userRepository;
         this.couponRepository = couponRepository;
         this.passwordEncoder = passwordEncoder;
@@ -68,6 +73,7 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Categories already exist (count: {}). Checking curated couture catalog...", categoryRepository.count());
             seedCuratedRichSarees();
             seedMensAndRichCoutureCollection();
+            seedCuratedProductReviewsIfMissing();
             return;
         }
 
@@ -140,6 +146,7 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Sample categories and products created successfully.");
         seedCuratedRichSarees();
         seedMensAndRichCoutureCollection();
+        seedCuratedProductReviewsIfMissing();
     }
 
     private void seedCuratedRichSarees() {
@@ -451,7 +458,114 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
+    private void seedCuratedProductReviewsIfMissing() {
+        if (userRepository.existsByUsername("patron_ananya")) {
+            return;
+        }
+
+        User ananya = ensurePatronUser("patron_ananya", "ananya.patron@siyavastra.com", "Ananya Sharma");
+        User vikram = ensurePatronUser("patron_vikram", "vikram.patron@siyavastra.com", "Vikramaditya Rathore");
+        User meera = ensurePatronUser("patron_meera", "meera.patron@siyavastra.com", "Meera Nair");
+        User kabir = ensurePatronUser("patron_kabir", "kabir.patron@siyavastra.com", "Kabir Malhotra");
+
+        List<ReviewSeed> seeds = List.of(
+                new ReviewSeed("Varanasi Pure Katan Silk Saree in Crimson & Antique Zari", ananya, 5,
+                        "Heirloom kadwa weave worth treasuring",
+                        "Wore this for my sister's pheras—the crimson mulberry silk drapes effortlessly and the antique gold zari has an understated heritage glow.", true),
+                new ReviewSeed("Varanasi Pure Katan Silk Saree in Crimson & Antique Zari", meera, 5,
+                        "Authentic Silk Mark craftsmanship",
+                        "Every fold catches warm chandelier light beautifully. Packaging in muslin wrap felt genuinely bridal atelier grade.", true),
+                new ReviewSeed("Royal Emerald Banarasi Katan Silk Saree", meera, 5,
+                        "Jewel emerald shade steals the evening",
+                        "Deep rich green with crisp gold floral jaal and zero loose threads. Custom fall & pico finishing arrived ready to drape.", true),
+                new ReviewSeed("Royal Emerald Banarasi Katan Silk Saree", ananya, 4,
+                        "Weighty luxury drape",
+                        "Substantial pure Katan silk feel with traditional Banarasi motif crispness. Slightly heavier pallu, very regal on camera.", true),
+                new ReviewSeed("Patan Patola Crimson Navratna Double Ikat Saree", ananya, 5,
+                        "Museum-worthy double ikat precision",
+                        "Both faces of the weave are identical—you can immediately feel the artisan hours behind this piece.", true),
+                new ReviewSeed("Kanchipuram Rosewood Tissue Bridal Silk Saree", meera, 5,
+                        "Lustrous rosewood korvai border",
+                        "Gifted this for a Chennai muhurtham ceremony and everyone asked which weaver guild it came from.", true),
+                new ReviewSeed("Maharaja Ivory Raw Silk Zardozi Sherwani", vikram, 5,
+                        "Immaculate groom tailoring & dabka detail",
+                        "Ordered with chest & sleeve tailoring notes—shoulder line sat razor sharp and the raw Tussar ivory photographed like royalty.", true),
+                new ReviewSeed("Maharaja Ivory Raw Silk Zardozi Sherwani", kabir, 5,
+                        "Breathable silk even for a full sangeet",
+                        "Expected heavy embroidery to feel stiff, yet the Tussar lining kept it comfortable all night long.", true),
+                new ReviewSeed("Nizam Emerald Silk Achkan Sherwani Set", vikram, 5,
+                        "Rich forest-emerald sheen",
+                        "Antique brass buttons and mandarin collar structure give an unmistakable Nizam silhouette without being loud.", true),
+                new ReviewSeed("Jodhpur Midnight Velvet Bandhgala Suit", kabir, 5,
+                        "Tailored winter cocktail perfection",
+                        "Plush micro-velvet coat paired cleanly with wool-silk trousers. Ideal alternative to a western tuxedo.", true),
+                new ReviewSeed("Mewar Crimson Brocade Palace Bridal Sherwani", vikram, 5,
+                        "Grand baraat statement piece",
+                        "The handwoven gold jacquard paired with the sweeping crimson silk stole created a true palace look.", true),
+                new ReviewSeed("Mewar Crimson Brocade Palace Bridal Sherwani", kabir, 4,
+                        "Regal stole drape and finish",
+                        "Beautiful brocade weight and heirloom buttons. Recommend ordering 3 days ahead if adding custom sleeve alterations.", true),
+                new ReviewSeed("Udaipur Midnight Peacock Textured Bandhgala Set", kabir, 5,
+                        "Subtle tone-on-tone craftsmanship",
+                        "Deep peacock texture looks dark navy indoors and reveals intricate weaving in sunlight.", true),
+                new ReviewSeed("Deccan Pearl-Ivory Resham Sherwani & Pashmina Set", vikram, 5,
+                        "Pashmina shawl elevates the ensemble",
+                        "The wine-indigo Kani shawl draped over the textured ivory silk jacket made this our favorite reception outfit.", true),
+                new ReviewSeed("Shehenshah Black-Obsidian Velvet Zardozi Bridal Sherwani", kabir, 5,
+                        "Sharp obsidian evening silhouette",
+                        "Wore for a winter reception—impeccable velvet pile and crisp collar work.", true),
+                new ReviewSeed("Jaipur Saffron Silk Kurta & Kalamkari Nehru Bundi", ananya, 5,
+                        "Vibrant haldi & festive warmth",
+                        "Bought for my fiancé's haldi morning; the Kalamkari waistcoat motif looks genuinely hand-curated.", true)
+        );
+
+        int seeded = 0;
+        for (ReviewSeed seed : seeds) {
+            var productOpt = productRepository.findFirstByNameIgnoreCase(seed.productName);
+            if (productOpt.isEmpty()) continue;
+            Product product = productOpt.get();
+            if (productReviewRepository.findByProductIdAndUserId(product.getId(), seed.author.getId()).isPresent()) {
+                continue;
+            }
+            ProductReview review = new ProductReview();
+            review.setProduct(product);
+            review.setUser(seed.author);
+            review.setRating(seed.rating);
+            review.setTitle(seed.title);
+            review.setComment(seed.comment);
+            review.setVerifiedPurchase(seed.verifiedPurchase);
+            productReviewRepository.save(review);
+            seeded++;
+        }
+
+        if (seeded > 0) {
+            log.info("Seeded {} curated patron reviews across flagship couture creations.", seeded);
+        }
+    }
+
+    private User ensurePatronUser(String username, String email, String fullName) {
+        return userRepository.findByUsername(username)
+                .or(() -> userRepository.findByEmail(email))
+                .orElseGet(() -> userRepository.save(User.builder()
+                        .username(username)
+                        .email(email)
+                        .password(passwordEncoder.encode("SiyaPatron@2026"))
+                        .fullName(fullName)
+                        .role(Role.CUSTOMER)
+                        .active(true)
+                        .build()));
+    }
+
     private record ProductSeed(String name, String description, BigDecimal price, int stock, String imageUrl) {}
+
+    private record ReviewSeed(
+            String productName,
+            User author,
+            int rating,
+            String title,
+            String comment,
+            boolean verifiedPurchase
+    ) {}
 
     private record SareeSeed(
             String name,

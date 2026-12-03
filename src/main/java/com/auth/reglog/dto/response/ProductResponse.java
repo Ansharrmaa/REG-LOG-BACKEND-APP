@@ -20,6 +20,8 @@ public class ProductResponse {
     private List<String> imageUrls;
     private String audience;
     private String occasion;
+    private double averageRating;
+    private long reviewCount;
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     private Integer notifiedSubscribersCount;
@@ -137,5 +139,21 @@ public class ProductResponse {
 
     public void setNotifiedSubscribersCount(Integer notifiedSubscribersCount) {
         this.notifiedSubscribersCount = notifiedSubscribersCount;
+    }
+
+    public double getAverageRating() {
+        return averageRating;
+    }
+
+    public void setAverageRating(double averageRating) {
+        this.averageRating = averageRating;
+    }
+
+    public long getReviewCount() {
+        return reviewCount;
+    }
+
+    public void setReviewCount(long reviewCount) {
+        this.reviewCount = reviewCount;
     }
 }

@@ -8,14 +8,17 @@ import com.auth.reglog.entity.ProductImage;
 import com.auth.reglog.exception.AuthException;
 import com.auth.reglog.repository.CategoryRepository;
 import com.auth.reglog.repository.ProductRepository;
+import com.auth.reglog.repository.ProductReviewRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -27,11 +30,14 @@ public class ProductService {
 
     private final CategoryRepository categoryRepository;
     private final ProductRepository productRepository;
+    private final ProductReviewRepository productReviewRepository;
 
     public ProductService(CategoryRepository categoryRepository,
-                          ProductRepository productRepository) {
+                          ProductRepository productRepository,
+                          ProductReviewRepository productReviewRepository) {
         this.categoryRepository = categoryRepository;
         this.productRepository = productRepository;
+        this.productReviewRepository = productReviewRepository;
     }
 
     /**
@@ -152,6 +158,8 @@ public class ProductService {
             stream = stream.filter(p -> p.getStock() > 0);
         }
 
+        Map<Long, RatingStats> ratingMap = loadRatingStatsMap();
+
         if (sort != null && !sort.isBlank()) {
             switch (sort.trim().toLowerCase(Locale.ROOT)) {
                 case "price_asc" -> stream = stream.sorted(Comparator.comparing(Product::getPrice));
@@ -160,27 +168,40 @@ public class ProductService {
                         Comparator.comparing(Product::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder()))
                                 .reversed()
                 );
+                case "top_rated" -> stream = stream.sorted((a, b) -> {
+                    RatingStats ra = ratingMap.getOrDefault(a.getId(), RatingStats.EMPTY);
+                    RatingStats rb = ratingMap.getOrDefault(b.getId(), RatingStats.EMPTY);
+                    int cmp = Double.compare(rb.averageRating(), ra.averageRating());
+                    if (cmp != 0) return cmp;
+                    cmp = Long.compare(rb.reviewCount(), ra.reviewCount());
+                    return cmp != 0 ? cmp : Long.compare(a.getId(), b.getId());
+                });
                 default -> stream = stream.sorted(Comparator.comparing(Product::getId));
             }
         }
 
-        return stream.map(this::toProductResponse).toList();
+        return stream.map(product -> toProductResponse(product, ratingMap.get(product.getId()))).toList();
     }
 
     @Transactional(readOnly = true)
     public ProductResponse getProductById(Long id) {
         Product product = productRepository.findByIdAndDeletedFalse(id)
                 .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Product not found with ID: " + id));
-        return toProductResponse(product);
+        RatingStats stats = loadRatingStatsMap().get(product.getId());
+        return toProductResponse(product, stats);
     }
 
     public ProductResponse toProductResponse(Product product) {
+        return toProductResponse(product, null);
+    }
+
+    public ProductResponse toProductResponse(Product product, RatingStats ratingStats) {
         List<String> imageUrls = product.getImages()
                 .stream()
                 .map(ProductImage::getImageUrl)
                 .toList();
 
-        return new ProductResponse(
+        ProductResponse response = new ProductResponse(
                 product.getId(),
                 product.getName(),
                 product.getDescription(),
@@ -192,5 +213,26 @@ public class ProductService {
                 product.getAudience() != null ? product.getAudience() : "WOMEN",
                 product.getOccasion()
         );
+        if (ratingStats != null) {
+            response.setAverageRating(ratingStats.averageRating());
+            response.setReviewCount(ratingStats.reviewCount());
+        }
+        return response;
+    }
+
+    private Map<Long, RatingStats> loadRatingStatsMap() {
+        Map<Long, RatingStats> map = new HashMap<>();
+        for (Object[] row : productReviewRepository.findAllProductRatingAggregates()) {
+            if (row[0] instanceof Number productIdNum) {
+                double avg = row[1] instanceof Number avgNum ? Math.round(avgNum.doubleValue() * 10.0) / 10.0 : 0.0;
+                long count = row[2] instanceof Number countNum ? countNum.longValue() : 0L;
+                map.put(productIdNum.longValue(), new RatingStats(avg, count));
+            }
+        }
+        return map;
+    }
+
+    public record RatingStats(double averageRating, long reviewCount) {
+        public static final RatingStats EMPTY = new RatingStats(0.0, 0L);
     }
 }
