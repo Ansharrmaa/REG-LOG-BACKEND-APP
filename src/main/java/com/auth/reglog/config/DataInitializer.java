@@ -208,7 +208,7 @@ public class DataInitializer implements CommandLineRunner {
                         "Nizam Emerald Silk Achkan Sherwani Set",
                         "Regal tailored Achkan jacket in rich raw silk paired with hand-turned brass heirloom buttons and ivory churidar.",
                         new BigDecimal("54999.00"), 7, mensSherwanis,
-                        "/images/couture/mens-sherwani-ivory.jpg", "MEN", "Wedding Guest"
+                        "/images/couture/mens-nizam-emerald-achkan.jpg", "MEN", "Wedding Guest"
                 ),
                 new SareeSeed(
                         "Jodhpur Midnight Velvet Bandhgala Suit",
@@ -224,15 +224,15 @@ public class DataInitializer implements CommandLineRunner {
                 ),
                 new SareeSeed(
                         "Surya Pure Mulberry Silk Temple Kurta Dhoti Set",
-                        "Lustrous champagne-ivory mulberry silk temple kurta with gold zari selvedge and tailored pleated dhoti.",
+                        "Lustrous saffron-gold mulberry silk temple kurta with gold motifs and tailored pleated champagne dhoti.",
                         new BigDecimal("19999.00"), 16, mensBandhgalas,
-                        "/images/couture/mens-sherwani-ivory.jpg", "MEN", "Puja & Temple"
+                        "/images/couture/mens-temple-kurta-dhoti.jpg", "MEN", "Puja & Temple"
                 ),
                 new SareeSeed(
                         "Awadh Emerald Silk Kurta & Zari Nehru Bundi",
-                        "Tailored emerald pure silk kurta layered with an antique gold Banarasi brocade Nehru Bundi waistcoat for festive soirées.",
+                        "Tailored emerald jacquard pure silk kurta layered with antique gold Banarasi detailing for festive soirées.",
                         new BigDecimal("24999.00"), 11, mensBandhgalas,
-                        "/images/couture/mens-kurta-bundi.jpg", "MEN", "Festive & Diwali"
+                        "/images/couture/mens-awadh-emerald-kurta.jpg", "MEN", "Festive & Diwali"
                 ),
                 new SareeSeed(
                         "Rajputana Champagne Tussar Indo-Western Achkan Suit",
@@ -242,27 +242,57 @@ public class DataInitializer implements CommandLineRunner {
                 ),
                 new SareeSeed(
                         "Shehenshah Black-Obsidian Velvet Zardozi Bridal Sherwani",
-                        "Haute-couture midnight-maroon velvet sherwani lavishly hand-embroidered over 400 artisan hours with antique dabka and pearl motifs.",
+                        "Haute-couture obsidian velvet-wool Jodhpuri bridal sherwani styled with heirloom crimson Safa and five-strand pearl kantha.",
                         new BigDecimal("94500.00"), 4, mensSherwanis,
-                        "/images/couture/mens-bandhgala-velvet.jpg", "MEN", "Bridal"
+                        "/images/couture/mens-shehenshah-obsidian-sherwani.jpg", "MEN", "Bridal"
                 ),
                 new SareeSeed(
                         "Kashi Antique Gold Tissue Handwoven Sherwani & Pashmina Set",
-                        "Limited-edition Varanasi pure gold zari tissue groom sherwani accompanied by a handwoven Kani Pashmina doshaala shawl.",
+                        "Limited-edition Varanasi antique gold zari tissue groom sherwani accompanied by a hand-embroidered velvet Pashmina doshaala stole.",
                         new BigDecimal("118000.00"), 3, mensSherwanis,
-                        "/images/couture/mens-achkan-gold.jpg", "MEN", "Bridal"
+                        "/images/couture/mens-kashi-gold-tissue-sherwani.jpg", "MEN", "Bridal"
                 ),
                 new SareeSeed(
                         "Nawab Heritage Velvet Bandhgala & Silk Safa Ensemble",
-                        "Bespoke tailored silk-velvet Bandhgala formal jacket crafted with antique engraved buttons, brocade pocket square, and formal wool-silk trousers.",
+                        "Bespoke heritage ivory-gold sherwani jacket styled with a crimson Silk Safa turban, layered kantha, and draped silk stole.",
                         new BigDecimal("64999.00"), 5, mensBandhgalas,
-                        "/images/couture/mens-bandhgala-velvet.jpg", "MEN", "Wedding Guest"
+                        "/images/couture/mens-nawab-safa-bandhgala.jpg", "MEN", "Wedding Guest"
                 ),
                 new SareeSeed(
                         "Royal Marwar Hand-Embroidered Silk Angrakha & Bundi Set",
-                        "Heavyweight mulberry silk festive kurta paired with a metallic gold katan-brocade Nehru Bundi waistcoat for royal celebrations.",
+                        "Deep plum heavyweight mulberry silk kurta featuring ornate hand-embroidered antique gold yoke and cuff work.",
                         new BigDecimal("58500.00"), 6, mensBandhgalas,
-                        "/images/couture/mens-kurta-bundi.jpg", "MEN", "Festive & Diwali"
+                        "/images/couture/mens-marwar-embroidered-set.jpg", "MEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Mewar Crimson Brocade Palace Bridal Sherwani",
+                        "Regal gold-and-ivory Banarasi jacquard bridal sherwani finished with a sweeping crimson silk stole, pearl mala, and pleated Safa.",
+                        new BigDecimal("105000.00"), 4, mensSherwanis,
+                        "/images/couture/mens-mewar-crimson-sherwani.jpg", "MEN", "Bridal"
+                ),
+                new SareeSeed(
+                        "Udaipur Midnight Peacock Textured Bandhgala Set",
+                        "Architectural midnight peacock-teal tone-on-tone embroidered long Bandhgala coat paired with crisp ivory wool-silk tailored trousers.",
+                        new BigDecimal("48999.00"), 7, mensBandhgalas,
+                        "/images/couture/mens-udaipur-peacock-bandhgala.jpg", "MEN", "Wedding Guest"
+                ),
+                new SareeSeed(
+                        "Deccan Pearl-Ivory Resham Sherwani & Pashmina Set",
+                        "Textured pearl-ivory raw silk formal sherwani styled with a handwoven wine-indigo Kani Pashmina shawl and heirloom pearl kantha.",
+                        new BigDecimal("76500.00"), 5, mensSherwanis,
+                        "/images/couture/mens-deccan-ivory-pashmina.jpg", "MEN", "Wedding Guest"
+                ),
+                new SareeSeed(
+                        "Jaipur Saffron Silk Kurta & Kalamkari Nehru Bundi",
+                        "Luminous saffron-marigold pure silk long kurta layered under a botanical Kalamkari silk-brocade Nehru Bundi waistcoat.",
+                        new BigDecimal("29499.00"), 11, mensBandhgalas,
+                        "/images/couture/mens-jaipur-saffron-bundi.jpg", "MEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Lucknowi Ash-Silver Chanderi Zari Kurta",
+                        "Minimalist studio-tailored ash-silver Chanderi silk kurta accented with intricate charcoal-silver resham neckline work.",
+                        new BigDecimal("22999.00"), 12, mensBandhgalas,
+                        "/images/couture/mens-lucknowi-silver-kurta.jpg", "MEN", "Puja & Temple"
                 ),
                 new SareeSeed(
                         "Sozni Handwoven Crimson & Gold Kani Pashmina Shawl",

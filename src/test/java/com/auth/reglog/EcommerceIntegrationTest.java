@@ -436,11 +436,27 @@ class EcommerceIntegrationTest {
     @Test
     @DisplayName("Catalog supports Men's/Women's audience segmentation and Occasion Store filtering")
     void audienceAndOccasionCatalogFiltering() throws Exception {
-        mockMvc.perform(get("/api/products")
-                        .param("audience", "MEN"))
+        String mensJson = mockMvc.perform(get("/api/products")
+                        .param("audience", "MEN")
+                        .param("size", "50"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.products", hasSize(greaterThanOrEqualTo(3))))
-                .andExpect(jsonPath("$.products[*].audience", everyItem(anyOf(equalTo("MEN"), equalTo("UNISEX")))));
+                .andExpect(jsonPath("$.products", hasSize(greaterThanOrEqualTo(18))))
+                .andExpect(jsonPath("$.products[*].audience", everyItem(anyOf(equalTo("MEN"), equalTo("UNISEX")))))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        JsonNode mensProducts = objectMapper.readTree(mensJson).get("products");
+        java.util.Set<String> seenImages = new java.util.HashSet<>();
+        for (JsonNode prod : mensProducts) {
+            JsonNode urlsNode = prod.path("imageUrls");
+            assertTrue(urlsNode.isArray() && !urlsNode.isEmpty(),
+                    "Menswear product should define at least one primary image: " + prod.path("name").asText());
+            String img = urlsNode.get(0).asText();
+            assertFalse(img.isBlank(), "Menswear image URL should not be blank: " + prod.path("name").asText());
+            assertTrue(seenImages.add(img),
+                    "Duplicate menswear product image detected: " + img + " for " + prod.path("name").asText());
+        }
 
         mockMvc.perform(get("/api/products")
                         .param("occasion", "Bridal"))
