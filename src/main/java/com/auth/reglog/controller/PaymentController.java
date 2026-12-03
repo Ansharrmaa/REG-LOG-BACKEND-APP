@@ -100,6 +100,12 @@ public class PaymentController {
     private User getAuthenticatedUser(HttpServletRequest request) {
         Object attr = request.getAttribute("currentUser");
         if (attr instanceof User user) {
+            if (user.getRole() == com.auth.reglog.entity.Role.ADMIN) {
+                throw new AuthException(
+                        HttpStatus.FORBIDDEN,
+                        "Administrator accounts cannot initiate payments or place customer orders. Return to the Admin Dashboard."
+                );
+            }
             return user;
         }
         throw new AuthException(HttpStatus.UNAUTHORIZED, "Authentication required");

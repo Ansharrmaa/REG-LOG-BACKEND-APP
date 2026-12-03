@@ -119,6 +119,12 @@ public class CartController {
     private User getAuthenticatedUser(HttpServletRequest request) {
         Object userObj = request.getAttribute("currentUser");
         if (userObj instanceof User user) {
+            if (user.getRole() == com.auth.reglog.entity.Role.ADMIN) {
+                throw new AuthException(
+                        HttpStatus.FORBIDDEN,
+                        "Administrator accounts cannot use the shopping bag or place customer orders. Return to the Admin Dashboard."
+                );
+            }
             return user;
         }
         throw new AuthException(HttpStatus.UNAUTHORIZED, "Authentication required to access cart");

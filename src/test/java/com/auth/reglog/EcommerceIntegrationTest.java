@@ -548,4 +548,54 @@ class EcommerceIntegrationTest {
                 .andExpect(jsonPath("$.products", hasSize(greaterThanOrEqualTo(1))))
                 .andExpect(jsonPath("$.products[*].name", hasItem(containsStringIgnoringCase("Emerald"))));
     }
+
+    @Test
+    @DisplayName("ADMIN accounts are forbidden from adding to bag or initiating customer orders")
+    void adminCannotAddToCartOrInitiateOrder() throws Exception {
+        String cartPayload = """
+                {
+                  "productId": %d,
+                  "quantity": 1
+                }
+                """.formatted(saree.getId());
+
+        mockMvc.perform(post("/api/cart/add")
+                        .cookie(new Cookie("authToken", adminJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cartPayload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message", containsStringIgnoringCase("Administrator accounts cannot")));
+
+        mockMvc.perform(get("/api/cart")
+                        .cookie(new Cookie("authToken", adminJwt)))
+                .andExpect(status().isForbidden());
+
+        String paymentPayload = """
+                {
+                  "provider": "COD",
+                  "idempotencyKey": "admin-order-block-check",
+                  "shippingAddress": {
+                    "fullName": "Admin User",
+                    "phone": "9876543210",
+                    "addressLine1": "10 Atelier Lane",
+                    "city": "Jaipur",
+                    "state": "Rajasthan",
+                    "postalCode": "302001",
+                    "country": "India"
+                  }
+                }
+                """;
+
+        mockMvc.perform(post("/api/payments/initiate")
+                        .cookie(new Cookie("authToken", adminJwt))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(paymentPayload))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message", containsStringIgnoringCase("Administrator accounts cannot")));
+
+        // Admin console APIs remain accessible
+        mockMvc.perform(get("/admin/orders")
+                        .cookie(new Cookie("authToken", adminJwt)))
+                .andExpect(status().isOk());
+    }
 }
