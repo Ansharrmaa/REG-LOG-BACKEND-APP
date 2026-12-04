@@ -29,10 +29,13 @@ public class ChatController {
     @Operation(summary = "AI Concierge status")
     public ResponseEntity<ApiResponse> status() {
         boolean spaceReady = ragChatService.isSpaceConfigured();
+        boolean routerReady = ragChatService.isHfRouterConfigured();
+        String mode = spaceReady ? "hf-rag-space" : (routerReady ? "hf-router-rag" : "local-db-rag");
         return ResponseEntity.ok(ApiResponse.of("Atelier AI status retrieved", Map.of(
                 "ready", true,
                 "spaceConfigured", spaceReady,
-                "mode", spaceReady ? "hf-rag-space" : "local-db-rag"
+                "hfRouterConfigured", routerReady,
+                "mode", mode
         )));
     }
 
