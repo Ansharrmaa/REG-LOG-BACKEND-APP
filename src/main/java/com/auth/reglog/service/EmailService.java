@@ -5,22 +5,34 @@ import com.auth.reglog.entity.OrderItem;
 import com.auth.reglog.entity.Payment;
 import com.auth.reglog.entity.Product;
 import com.auth.reglog.entity.SupportTicket;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
- * Email service backed by Spring Mail / Jakarta Mail (Gmail SMTP ready).
- * Configure SMTP credentials via MAIL_USERNAME / MAIL_PASSWORD environment variables.
+ * Email service supporting Port-443 HTTPS delivery (Webhook / Brevo / Resend)
+ * for cloud hosts like Render Free Tier that block outbound SMTP ports,
+ * with automatic fallback to Spring JavaMailSender SMTP for local or paid hosts.
  */
 @Service
 public class EmailService {
@@ -28,17 +40,55 @@ public class EmailService {
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
     private static final DateTimeFormatter INDIA_DATE_FMT =
             DateTimeFormatter.ofPattern("dd MMM yyyy, hh:mm a").withZone(ZoneId.of("Asia/Kolkata"));
+    private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(10);
 
     private final JavaMailSender mailSender;
+    private final ObjectMapper objectMapper;
+    private final HttpClient httpClient;
 
-    @Value("${app.mail.from}")
+    @Value("${app.mail.from:noreply@siyavastra.com}")
     private String fromAddress;
+
+    @Value("${app.mail.sender-name:Siya Vastra Couture}")
+    private String senderName;
+
+    @Value("${app.mail.webhook-url:}")
+    private String webhookUrl;
+
+    @Value("${app.mail.webhook-secret:}")
+    private String webhookSecret;
+
+    @Value("${app.mail.brevo-api-key:}")
+    private String brevoApiKey;
+
+    @Value("${app.mail.resend-api-key:}")
+    private String resendApiKey;
+
+    @Value("${spring.mail.username:}")
+    private String smtpUsername;
+
+    @Value("${spring.mail.password:}")
+    private String smtpPassword;
 
     @Value("${app.cors.allowed-origin:http://localhost:5173}")
     private String allowedOrigins;
 
-    public EmailService(JavaMailSender mailSender) {
+    @Autowired
+    public EmailService(JavaMailSender mailSender, ObjectMapper objectMapper) {
+        this(
+                mailSender,
+                objectMapper,
+                HttpClient.newBuilder()
+                        .connectTimeout(HTTP_TIMEOUT)
+                        .followRedirects(HttpClient.Redirect.NORMAL)
+                        .build()
+        );
+    }
+
+    EmailService(JavaMailSender mailSender, ObjectMapper objectMapper, HttpClient httpClient) {
         this.mailSender = mailSender;
+        this.objectMapper = objectMapper != null ? objectMapper : new ObjectMapper();
+        this.httpClient = httpClient;
     }
 
     /**
@@ -46,15 +96,11 @@ public class EmailService {
      */
     public void sendOtpEmail(String toEmail, String recipientName, String otp, int expiryMinutes) {
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-
-            helper.setFrom(fromAddress);
-            helper.setTo(toEmail);
-            helper.setSubject("Siya Vastra — Your Password Recovery OTP");
-            helper.setText(buildOtpEmailBody(recipientName, otp, expiryMinutes), true);
-
-            mailSender.send(message);
+            dispatchHtmlEmail(
+                    toEmail,
+                    "Siya Vastra — Your Password Recovery OTP",
+                    buildOtpEmailBody(recipientName, otp, expiryMinutes)
+            );
         } catch (Exception e) {
             throw new RuntimeException("Failed to send OTP email: " + e.getMessage(), e);
         }
@@ -232,17 +278,127 @@ public class EmailService {
 
     private void sendOrderHtmlEmail(String toEmail, String subject, String htmlBody) {
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(fromAddress);
-            helper.setTo(toEmail);
-            helper.setSubject(subject);
-            helper.setText(htmlBody, true);
-            mailSender.send(message);
+            dispatchHtmlEmail(toEmail, subject, htmlBody);
             log.info("Order HTML email sent cleanly to {} [subject={}]", toEmail, subject);
         } catch (Exception e) {
-            log.warn("Non-blocking SMTP delivery warning for {} [{}]: {}", toEmail, subject, e.getMessage());
+            log.warn("Non-blocking email delivery warning for {} [{}]: {}", toEmail, subject, e.getMessage());
         }
+    }
+
+    void dispatchHtmlEmail(String toEmail, String subject, String htmlBody) throws Exception {
+        if (hasValue(webhookUrl)) {
+            sendViaWebhook(toEmail, subject, htmlBody);
+            return;
+        }
+        if (hasValue(brevoApiKey)) {
+            sendViaBrevo(toEmail, subject, htmlBody);
+            return;
+        }
+        if (hasValue(resendApiKey)) {
+            sendViaResend(toEmail, subject, htmlBody);
+            return;
+        }
+        if (!isSmtpConfigured()) {
+            throw new IllegalStateException(
+                    "No HTTPS mail transport (MAIL_WEBHOOK_URL / BREVO_API_KEY / RESEND_API_KEY) or valid SMTP credentials configured."
+            );
+        }
+        MimeMessage message = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+        helper.setFrom(resolveFromAddress());
+        helper.setTo(toEmail);
+        helper.setSubject(subject);
+        helper.setText(htmlBody, true);
+        mailSender.send(message);
+    }
+
+    private void sendViaWebhook(String toEmail, String subject, String htmlBody) throws Exception {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        if (hasValue(webhookSecret)) {
+            payload.put("secret", webhookSecret.trim());
+        }
+        payload.put("from", resolveFromAddress());
+        payload.put("fromName", senderName);
+        payload.put("to", toEmail);
+        payload.put("subject", subject);
+        payload.put("html", htmlBody);
+
+        HttpResponse<String> response = postJson(webhookUrl.trim(), Map.of(), payload, "Mail webhook");
+        String respBody = response.body() != null ? response.body().trim() : "";
+        if (respBody.startsWith("{")) {
+            JsonNode root = objectMapper.readTree(respBody);
+            if (root.has("ok") && !root.path("ok").asBoolean(true)) {
+                throw new IllegalStateException("Mail webhook rejected request: " + root.path("error").asText("unknown error"));
+            }
+        }
+    }
+
+    private void sendViaBrevo(String toEmail, String subject, String htmlBody) throws Exception {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("sender", Map.of("name", senderName, "email", resolveFromAddress()));
+        payload.put("to", List.of(Map.of("email", toEmail)));
+        payload.put("subject", subject);
+        payload.put("htmlContent", htmlBody);
+
+        postJson("https://api.brevo.com/v3/smtp/email", Map.of("api-key", brevoApiKey.trim()), payload, "Brevo");
+    }
+
+    private void sendViaResend(String toEmail, String subject, String htmlBody) throws Exception {
+        String effectiveFrom = resolveFromAddress();
+        if ("noreply@siyavastra.com".equalsIgnoreCase(effectiveFrom)) {
+            effectiveFrom = senderName + " <onboarding@resend.dev>";
+        } else {
+            effectiveFrom = senderName + " <" + effectiveFrom + ">";
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("from", effectiveFrom);
+        payload.put("to", List.of(toEmail));
+        payload.put("subject", subject);
+        payload.put("html", htmlBody);
+
+        postJson("https://api.resend.com/emails", Map.of("Authorization", "Bearer " + resendApiKey.trim()), payload, "Resend");
+    }
+
+    private HttpResponse<String> postJson(
+            String url,
+            Map<String, String> extraHeaders,
+            Map<String, Object> payload,
+            String providerName
+    ) throws Exception {
+        String bodyJson = objectMapper.writeValueAsString(payload);
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(HTTP_TIMEOUT)
+                .header("Content-Type", "application/json")
+                .header("Accept", "application/json");
+        extraHeaders.forEach(builder::header);
+        HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofString(bodyJson)).build();
+
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        if (response.statusCode() < 200 || response.statusCode() >= 300) {
+            throw new IllegalStateException(providerName + " HTTP " + response.statusCode() + ": " + truncateBody(response.body()));
+        }
+        return response;
+    }
+
+    private boolean isSmtpConfigured() {
+        return hasValue(smtpUsername)
+                && !"your-email@gmail.com".equalsIgnoreCase(smtpUsername.trim())
+                && hasValue(smtpPassword)
+                && !smtpPassword.trim().startsWith("CHANGE_ME");
+    }
+
+    private String resolveFromAddress() {
+        return hasValue(fromAddress) ? fromAddress.trim() : "noreply@siyavastra.com";
+    }
+
+    private static boolean hasValue(String val) {
+        return val != null && !val.trim().isEmpty();
+    }
+
+    private static String truncateBody(String s) {
+        if (s == null) return "";
+        return s.length() > 300 ? s.substring(0, 300) + "..." : s;
     }
 
     private String buildLuxuryOrderEmailHtml(
