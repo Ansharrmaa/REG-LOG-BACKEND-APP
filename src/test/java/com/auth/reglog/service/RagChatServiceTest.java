@@ -107,4 +107,41 @@ class RagChatServiceTest {
         assertThat(reply.getReply()).contains("white-glove insured pan-India shipping");
         assertThat(reply.getSources()).contains("shipping-and-returns");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void supportsCustomOpenAiCompatibleRouterUrlAndModelId() throws Exception {
+        RagChatService customRouterService = new RagChatService(
+                productRepository,
+                orderRepository,
+                couponService,
+                new ObjectMapper(),
+                "",
+                "",
+                "test-gemini-or-groq-key",
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                "gemini-2.5-flash",
+                10000,
+                httpClient
+        );
+
+        when(couponService.listActiveCoupons()).thenReturn(List.of());
+        when(productRepository.findByDeletedFalse()).thenReturn(List.of());
+
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn("{\"choices\":[{\"message\":{\"content\":\"Dry clean only and store wrapped in muslin cloth.\"}}]}");
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
+
+        ChatRequest req = new ChatRequest();
+        req.setMessage("How do I care for Banarasi silk?");
+        ChatResponse reply = customRouterService.ask(req, null);
+
+        ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient).send(captor.capture(), any());
+        assertThat(captor.getValue().uri().toString()).isEqualTo("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+        assertThat(reply.getMode()).isEqualTo("hf-router-rag");
+        assertThat(reply.getReply()).contains("muslin cloth");
+        assertThat(reply.getSources()).contains("silk-care-guide");
+    }
 }

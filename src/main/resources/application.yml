@@ -119,8 +119,9 @@ app:
   rag:
     space-url: ${RAG_SPACE_URL:}
     api-secret: ${RAG_API_SECRET:}
-    hf-token: ${HF_TOKEN:}
-    model-id: ${RAG_MODEL_ID:Qwen/Qwen2.5-7B-Instruct}
+    hf-token: ${RAG_API_KEY:${HF_TOKEN:}}
+    router-url: ${RAG_ROUTER_URL:https://router.huggingface.co/v1/chat/completions}
+    model-id: ${RAG_MODEL_ID:Qwen/Qwen3.5-9B}
     timeout-ms: ${RAG_TIMEOUT_MS:15000}
 
 logging:

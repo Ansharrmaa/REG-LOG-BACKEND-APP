@@ -46,7 +46,7 @@ import java.util.regex.Pattern;
 public class RagChatService {
 
     private static final Logger log = LoggerFactory.getLogger(RagChatService.class);
-    private static final String HF_ROUTER_CHAT_URL = "https://router.huggingface.co/v1/chat/completions";
+    private static final String DEFAULT_ROUTER_CHAT_URL = "https://router.huggingface.co/v1/chat/completions";
     private static final Pattern PRICE_CEILING_PATTERN =
             Pattern.compile("(?:under|below|less than|max|within|upto|up to)\\s*(?:₹|inr|rs\\.?|\\$)?\\s*(\\d+(?:,\\d+)*(?:\\.\\d+)?)\\s*(k)?", Pattern.CASE_INSENSITIVE);
 
@@ -60,6 +60,7 @@ public class RagChatService {
     private String spaceUrl;
     private String apiSecret;
     private String hfToken;
+    private String routerUrl;
     private String modelId;
     private int timeoutMs;
 
@@ -72,7 +73,8 @@ public class RagChatService {
             @Value("${app.rag.space-url:}") String spaceUrl,
             @Value("${app.rag.api-secret:}") String apiSecret,
             @Value("${app.rag.hf-token:}") String hfToken,
-            @Value("${app.rag.model-id:Qwen/Qwen2.5-7B-Instruct}") String modelId,
+            @Value("${app.rag.router-url:" + DEFAULT_ROUTER_CHAT_URL + "}") String routerUrl,
+            @Value("${app.rag.model-id:Qwen/Qwen3.5-9B}") String modelId,
             @Value("${app.rag.timeout-ms:15000}") int timeoutMs
     ) {
         this(
@@ -83,6 +85,7 @@ public class RagChatService {
                 spaceUrl,
                 apiSecret,
                 hfToken,
+                routerUrl,
                 modelId,
                 timeoutMs,
                 HttpClient.newBuilder()
@@ -103,6 +106,34 @@ public class RagChatService {
             int timeoutMs,
             HttpClient httpClient
     ) {
+        this(
+                productRepository,
+                orderRepository,
+                couponService,
+                objectMapper,
+                spaceUrl,
+                apiSecret,
+                hfToken,
+                DEFAULT_ROUTER_CHAT_URL,
+                modelId,
+                timeoutMs,
+                httpClient
+        );
+    }
+
+    RagChatService(
+            ProductRepository productRepository,
+            OrderRepository orderRepository,
+            CouponService couponService,
+            ObjectMapper objectMapper,
+            String spaceUrl,
+            String apiSecret,
+            String hfToken,
+            String routerUrl,
+            String modelId,
+            int timeoutMs,
+            HttpClient httpClient
+    ) {
         this.productRepository = productRepository;
         this.orderRepository = orderRepository;
         this.couponService = couponService;
@@ -110,7 +141,8 @@ public class RagChatService {
         this.spaceUrl = normalizeUrl(spaceUrl);
         this.apiSecret = apiSecret != null ? apiSecret.trim() : "";
         this.hfToken = hfToken != null ? hfToken.trim() : "";
-        this.modelId = (modelId != null && !modelId.isBlank()) ? modelId.trim() : "Qwen/Qwen2.5-7B-Instruct";
+        this.routerUrl = (routerUrl != null && !routerUrl.isBlank()) ? routerUrl.trim() : DEFAULT_ROUTER_CHAT_URL;
+        this.modelId = (modelId != null && !modelId.isBlank()) ? modelId.trim() : "Qwen/Qwen3.5-9B";
         this.timeoutMs = Math.max(3000, timeoutMs);
         this.httpClient = httpClient;
         this.knowledgeGuides = loadKnowledgeGuides();
@@ -338,7 +370,7 @@ public class RagChatService {
             body.put("temperature", 0.2);
 
             HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create(HF_ROUTER_CHAT_URL))
+                    .uri(URI.create(routerUrl))
                     .timeout(Duration.ofMillis(timeoutMs))
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + hfToken)
