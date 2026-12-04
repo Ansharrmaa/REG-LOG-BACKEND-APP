@@ -11,6 +11,7 @@ spring:
 
   flyway:
     enabled: true
+    locations: ${FLYWAY_LOCATIONS:classpath:db/migration,classpath:db/migration-cloud}
     validate-on-migrate: true
 
 app:
