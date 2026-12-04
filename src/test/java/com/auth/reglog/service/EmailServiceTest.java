@@ -66,7 +66,6 @@ class EmailServiceTest {
 
         HttpResponse<String> response = mock(HttpResponse.class);
         when(response.statusCode()).thenReturn(201);
-        when(response.body()).thenReturn("{\"messageId\":\"123\"}");
         when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
 
         emailService.dispatchHtmlEmail("patron@example.com", "Order Confirmed", "<p>Thanks</p>");
