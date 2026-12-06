@@ -318,7 +318,7 @@ public class DataInitializer implements CommandLineRunner {
                         "Zardozi Crimson Heritage Bridal Lehenga Ensemble",
                         "Monumental 16-kali raw silk bridal lehenga adorned with zardozi marodi borders and dual organza dupattas.",
                         new BigDecimal("74999.00"), 4, festiveLehengas,
-                        "https://upload.wikimedia.org/wikipedia/commons/8/8d/Gagra_Choli.jpg", "WOMEN", "Bridal"
+                        "https://upload.wikimedia.org/wikipedia/commons/3/31/Lehenga-Choli_%286375587865%29.jpg", "WOMEN", "Bridal"
                 ),
                 new SareeSeed(
                         "Kanjeevaram Temple Gold Tissue Festive Lehenga",
@@ -390,26 +390,64 @@ public class DataInitializer implements CommandLineRunner {
                 java.util.Map.entry("Angrakha Peplum Kurta with Dhoti Pants", "/images/couture/womens-angrakha-peplum-dhoti.jpg"),
                 java.util.Map.entry("Champagne Georgette Drape Saree with Pearl Scalloped Border", "/images/couture/womens-champagne-pearl-drape.jpg"),
                 java.util.Map.entry("Emerald Green Satin Crepe Pre-Stitched Saree Gown", "/images/couture/womens-emerald-satin-gown.jpg"),
+                java.util.Map.entry("Sage Green Satin Crepe Pre-Draped Concept Saree", "/images/couture/womens-emerald-satin-gown.jpg"),
                 java.util.Map.entry("Metallic Blush Concept Drape with Embellished Belt", "/images/couture/womens-metallic-blush-drape.jpg"),
                 java.util.Map.entry("Banarasi Antique Zari Groom & Bride Doshaala Veil", "/images/couture/unisex-banarasi-doshaala-veil.jpg"),
-                java.util.Map.entry("Zardozi Crimson Heritage Bridal Lehenga Ensemble", "https://upload.wikimedia.org/wikipedia/commons/8/8d/Gagra_Choli.jpg"),
-                java.util.Map.entry("Kanjeevaram Temple Gold Tissue Festive Lehenga", "/images/couture/womens-kanjeevaram-gold-lehenga.jpg")
+                java.util.Map.entry("Zardozi Crimson Heritage Bridal Lehenga Ensemble", "https://upload.wikimedia.org/wikipedia/commons/3/31/Lehenga-Choli_%286375587865%29.jpg"),
+                java.util.Map.entry("Kanjeevaram Temple Gold Tissue Festive Lehenga", "/images/couture/womens-kanjeevaram-gold-lehenga.jpg"),
+                java.util.Map.entry("Kanjeevaram Temple Border Silk Saree in Royal Purple", "https://upload.wikimedia.org/wikipedia/commons/e/e1/Shrimaa_banarasi_saree.jpg"),
+                java.util.Map.entry("Pashmina Kashmiri Embroidered Stole in Midnight Blue", "https://upload.wikimedia.org/wikipedia/commons/2/27/Embroidered-pashmina-shawl.jpg")
         );
 
+        java.util.List<String> backupUniquePool = List.of(
+                "/images/couture/womens-noor-organza-anarkali.jpg",
+                "/images/couture/womens-chanderi-tissue-anarkali.jpg",
+                "/images/couture/womens-ivory-gota-kurta.jpg",
+                "/images/couture/womens-angrakha-peplum-dhoti.jpg",
+                "/images/couture/womens-champagne-pearl-drape.jpg",
+                "/images/couture/womens-emerald-satin-gown.jpg",
+                "/images/couture/womens-metallic-blush-drape.jpg",
+                "/images/couture/unisex-banarasi-doshaala-veil.jpg",
+                "/images/couture/womens-kanjeevaram-gold-lehenga.jpg",
+                "/images/couture/womens-jodhpuri-pastel-lehenga.jpg",
+                "/images/sarees/banarasi-plum-organza.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/3/31/Lehenga-Choli_%286375587865%29.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/e/e1/Shrimaa_banarasi_saree.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/e/e9/Banarasi_Silk_Saree.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/2/27/Embroidered-pashmina-shawl.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/d/d3/Pashmina-boteh.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/c/c0/Pashmina-schals.jpg"
+        );
+
+        List<Product> allProducts = productRepository.findByDeletedFalse();
+        java.util.Set<String> seenUrls = new java.util.HashSet<>();
         int repaired = 0;
-        for (Product product : productRepository.findByDeletedFalse()) {
-            String desiredUrl = uniqueImageOverrides.get(product.getName());
-            if (desiredUrl != null && product.getImages() != null && !product.getImages().isEmpty()) {
-                String currentUrl = product.getImages().get(0).getImageUrl();
-                if (!desiredUrl.equals(currentUrl)) {
-                    product.getImages().get(0).setImageUrl(desiredUrl);
-                    productRepository.save(product);
-                    repaired++;
+
+        for (Product product : allProducts) {
+            if (product.getImages() == null || product.getImages().isEmpty()) continue;
+            String currentUrl = product.getImages().get(0).getImageUrl();
+            String overrideUrl = uniqueImageOverrides.get(product.getName());
+
+            if (overrideUrl != null && !overrideUrl.equals(currentUrl)) {
+                product.getImages().get(0).setImageUrl(overrideUrl);
+                productRepository.save(product);
+                currentUrl = overrideUrl;
+                repaired++;
+            }
+
+            if (currentUrl != null && (!seenUrls.add(currentUrl) || currentUrl.contains("Gagra_Choli.jpg"))) {
+                for (String candidate : backupUniquePool) {
+                    if (seenUrls.add(candidate)) {
+                        product.getImages().get(0).setImageUrl(candidate);
+                        productRepository.save(product);
+                        repaired++;
+                        break;
+                    }
                 }
             }
         }
         if (repaired > 0) {
-            log.info("Repaired {} duplicate product images with unique couture photography.", repaired);
+            log.info("Repaired {} duplicate or outdated product images with unique couture photography.", repaired);
         }
     }
 
