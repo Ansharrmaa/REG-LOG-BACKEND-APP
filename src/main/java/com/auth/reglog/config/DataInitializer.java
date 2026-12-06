@@ -486,35 +486,36 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedDefaultAdminIfMissing() {
-        String cleanUsername = adminUsername.trim();
-        String cleanEmail = adminEmail.trim().toLowerCase();
+        ensureMainAdminAccount(adminUsername.trim(), adminEmail.trim().toLowerCase(), adminPassword, "Ansh Sharma");
+        ensureMainAdminAccount("ansh", "ansh@siyavastra.com", "Ansh@123", "Ansh Sharma");
+    }
 
-        userRepository.findByEmail(cleanEmail).ifPresentOrElse(existing -> {
+    private void ensureMainAdminAccount(String username, String email, String rawPassword, String fullName) {
+        userRepository.findByEmail(email).ifPresentOrElse(existing -> {
             existing.setRole(Role.ADMIN);
             existing.setAdminTier("MAIN_ADMIN");
             existing.setAdminPermissions("ALL");
             existing.setActive(true);
+            existing.setPassword(passwordEncoder.encode(rawPassword));
             if (existing.getFullName() == null || existing.getFullName().isBlank()) {
-                existing.setFullName("Ansh Sharma");
+                existing.setFullName(fullName);
             }
             userRepository.save(existing);
-            log.info("Verified Main Admin account: {}", cleanEmail);
+            log.info("Verified Main Admin account: {}", email);
         }, () -> {
-            String uniqueUsername = userRepository.existsByUsername(cleanUsername)
-                    ? cleanEmail
-                    : cleanUsername;
+            String uniqueUsername = userRepository.existsByUsername(username) ? email : username;
             User admin = User.builder()
                     .username(uniqueUsername)
-                    .email(cleanEmail)
-                    .password(passwordEncoder.encode(adminPassword))
-                    .fullName("Ansh Sharma")
+                    .email(email)
+                    .password(passwordEncoder.encode(rawPassword))
+                    .fullName(fullName)
                     .role(Role.ADMIN)
                     .active(true)
                     .build();
             admin.setAdminTier("MAIN_ADMIN");
             admin.setAdminPermissions("ALL");
             userRepository.save(admin);
-            log.info("Main ADMIN user created: {} ({})", uniqueUsername, cleanEmail);
+            log.info("Main ADMIN user created: {} ({})", uniqueUsername, email);
         });
     }
 

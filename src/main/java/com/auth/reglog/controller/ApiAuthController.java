@@ -101,6 +101,10 @@ public class ApiAuthController {
         }
 
         User user = userOpt.get();
+        if (!user.isActive()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Your account has been suspended by the Main Admin."));
+        }
         String roleStr = user.getRole() != null ? user.getRole().name() : Role.CUSTOMER.name();
 
         // 1-hour expiry
