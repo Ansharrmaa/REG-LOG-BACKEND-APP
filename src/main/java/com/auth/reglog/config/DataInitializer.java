@@ -155,14 +155,31 @@ public class DataInitializer implements CommandLineRunner {
     private void seedStateHeritageCoutureIfMissing() {
         List<StateCoutureCatalogSeeds.StateProductSeed> seeds = StateCoutureCatalogSeeds.allSeeds();
         java.util.Map<String, Category> categoryCache = new java.util.HashMap<>();
-        java.util.Set<String> existingNames = productRepository.findAll().stream()
-                .map(p -> p.getName() != null ? p.getName().trim().toLowerCase(java.util.Locale.ROOT) : "")
-                .collect(java.util.stream.Collectors.toSet());
+        java.util.Map<String, Product> existingByName = new java.util.HashMap<>();
+        for (Product p : productRepository.findAll()) {
+            if (p.getName() != null) {
+                existingByName.putIfAbsent(p.getName().trim().toLowerCase(java.util.Locale.ROOT), p);
+            }
+        }
 
-        java.util.List<Product> toInsert = new java.util.ArrayList<>();
+        java.util.List<Product> toSave = new java.util.ArrayList<>();
+        int inserted = 0;
+        int updatedImages = 0;
+
         for (StateCoutureCatalogSeeds.StateProductSeed seed : seeds) {
             String key = seed.name().trim().toLowerCase(java.util.Locale.ROOT);
-            if (existingNames.contains(key)) {
+            Product existing = existingByName.get(key);
+            if (existing != null) {
+                String currentUrl = existing.getImages().isEmpty() ? null : existing.getImages().get(0).getImageUrl();
+                if (seed.imageUrl().startsWith("/images/heritage/") && !seed.imageUrl().equals(currentUrl)) {
+                    existing.getImages().clear();
+                    ProductImage img = new ProductImage();
+                    img.setProduct(existing);
+                    img.setImageUrl(seed.imageUrl());
+                    existing.getImages().add(img);
+                    toSave.add(existing);
+                    updatedImages++;
+                }
                 continue;
             }
             Category category = categoryCache.computeIfAbsent(seed.categoryName(), this::getOrCreateCategory);
@@ -181,13 +198,14 @@ public class DataInitializer implements CommandLineRunner {
             image.setImageUrl(seed.imageUrl());
             product.getImages().add(image);
 
-            toInsert.add(product);
-            existingNames.add(key);
+            toSave.add(product);
+            existingByName.put(key, product);
+            inserted++;
         }
 
-        if (!toInsert.isEmpty()) {
-            productRepository.saveAll(toInsert);
-            log.info("Batch-seeded {} state-specific heritage couture products across 18 Indian states.", toInsert.size());
+        if (!toSave.isEmpty()) {
+            productRepository.saveAll(toSave);
+            log.info("Synced state heritage couture: {} inserted, {} bespoke images updated.", inserted, updatedImages);
         }
     }
 
