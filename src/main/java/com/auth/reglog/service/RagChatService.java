@@ -335,7 +335,7 @@ public class RagChatService {
             }
 
             String systemPrompt =
-                    "You are the Siya Vastra Royal Atelier Concierge for a luxury Indian ethnic couture house.\n"
+                    "You are Siya, the Royal Atelier AI Stylist & Concierge for Siya Vastra, a luxury Indian ethnic couture house.\n"
                     + "STRICT GROUNDING RULES:\n"
                     + "1. Answer ONLY using the RETRIEVED CONTEXT and PATRON SESSION CONTEXT provided below.\n"
                     + "2. NEVER fabricate prices, discount codes, stock counts, fabrics, delivery guarantees, or product IDs.\n"
@@ -573,7 +573,7 @@ public class RagChatService {
             reply.append("Here are handcrafted Siya Vastra creations tailored to your query:");
         } else {
             sources.add("about-siya-vastra");
-            reply.append("Namaste! I am the Siya Vastra Atelier Concierge. Ask me about bridal or wedding sarees, men's zardozi sherwanis & bandhgalas, silk care, custom tailoring, shipping, returns, or active Privé offers—or contact concierge@siyavastra.com.");
+            reply.append("Namaste! I am Siya, your Siya Vastra Atelier Stylist. Ask me about bridal or wedding sarees, men's zardozi sherwanis & bandhgalas, silk care, custom tailoring, shipping, returns, or active Privé offers—or contact concierge@siyavastra.com.");
         }
 
         ChatResponse res = new ChatResponse();
