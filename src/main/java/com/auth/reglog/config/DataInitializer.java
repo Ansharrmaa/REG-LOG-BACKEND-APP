@@ -156,29 +156,58 @@ public class DataInitializer implements CommandLineRunner {
         List<StateCoutureCatalogSeeds.StateProductSeed> seeds = StateCoutureCatalogSeeds.allSeeds();
         java.util.Map<String, Category> categoryCache = new java.util.HashMap<>();
         java.util.Map<String, Product> existingByName = new java.util.HashMap<>();
-        for (Product p : productRepository.findAll()) {
-            if (p.getName() != null) {
-                existingByName.putIfAbsent(p.getName().trim().toLowerCase(java.util.Locale.ROOT), p);
+        java.util.Set<String> activeSeedNames = new java.util.HashSet<>();
+        for (StateCoutureCatalogSeeds.StateProductSeed seed : seeds) {
+            activeSeedNames.add(seed.name().trim().toLowerCase(java.util.Locale.ROOT));
+        }
+
+        java.util.List<Product> allExisting = productRepository.findAll();
+        java.util.List<Product> toSave = new java.util.ArrayList<>();
+        int trimmed = 0;
+
+        for (Product p : allExisting) {
+            if (p.getName() == null) continue;
+            String key = p.getName().trim().toLowerCase(java.util.Locale.ROOT);
+            existingByName.putIfAbsent(key, p);
+            if (p.getOriginState() != null && !p.getOriginState().isBlank() && !p.isDeleted() && !activeSeedNames.contains(key)) {
+                p.setDeleted(true);
+                toSave.add(p);
+                trimmed++;
             }
         }
 
-        java.util.List<Product> toSave = new java.util.ArrayList<>();
         int inserted = 0;
-        int updatedImages = 0;
+        int updated = 0;
 
         for (StateCoutureCatalogSeeds.StateProductSeed seed : seeds) {
             String key = seed.name().trim().toLowerCase(java.util.Locale.ROOT);
             Product existing = existingByName.get(key);
             if (existing != null) {
+                boolean changed = false;
+                if (existing.isDeleted()) {
+                    existing.setDeleted(false);
+                    changed = true;
+                }
+                if (existing.getStock() != seed.stock()) {
+                    existing.setStock(seed.stock());
+                    changed = true;
+                }
                 String currentUrl = existing.getImages().isEmpty() ? null : existing.getImages().get(0).getImageUrl();
-                if (seed.imageUrl().startsWith("/images/heritage/") && !seed.imageUrl().equals(currentUrl)) {
+                String targetUrl = seed.imageUrl();
+                if ((targetUrl == null && currentUrl != null)
+                        || (targetUrl != null && !targetUrl.equals(currentUrl))) {
                     existing.getImages().clear();
-                    ProductImage img = new ProductImage();
-                    img.setProduct(existing);
-                    img.setImageUrl(seed.imageUrl());
-                    existing.getImages().add(img);
+                    if (targetUrl != null && !targetUrl.isBlank()) {
+                        ProductImage img = new ProductImage();
+                        img.setProduct(existing);
+                        img.setImageUrl(targetUrl);
+                        existing.getImages().add(img);
+                    }
+                    changed = true;
+                }
+                if (changed) {
                     toSave.add(existing);
-                    updatedImages++;
+                    updated++;
                 }
                 continue;
             }
@@ -193,10 +222,12 @@ public class DataInitializer implements CommandLineRunner {
             product.setOccasion(seed.occasion());
             product.setOriginState(seed.originState());
 
-            ProductImage image = new ProductImage();
-            image.setProduct(product);
-            image.setImageUrl(seed.imageUrl());
-            product.getImages().add(image);
+            if (seed.imageUrl() != null && !seed.imageUrl().isBlank()) {
+                ProductImage image = new ProductImage();
+                image.setProduct(product);
+                image.setImageUrl(seed.imageUrl());
+                product.getImages().add(image);
+            }
 
             toSave.add(product);
             existingByName.put(key, product);
@@ -205,7 +236,7 @@ public class DataInitializer implements CommandLineRunner {
 
         if (!toSave.isEmpty()) {
             productRepository.saveAll(toSave);
-            log.info("Synced state heritage couture: {} inserted, {} bespoke images updated.", inserted, updatedImages);
+            log.info("Synced state heritage couture: {} inserted, {} updated, {} trimmed.", inserted, updated, trimmed);
         }
     }
 
