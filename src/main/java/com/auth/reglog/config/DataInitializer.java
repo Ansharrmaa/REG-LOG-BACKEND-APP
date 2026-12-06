@@ -74,6 +74,7 @@ public class DataInitializer implements CommandLineRunner {
             seedCuratedRichSarees();
             seedMensAndRichCoutureCollection();
             seedStateHeritageCoutureIfMissing();
+            backfillFlagshipOriginStates();
             repairDuplicateProductImages();
             seedCuratedProductReviewsIfMissing();
             return;
@@ -149,7 +150,41 @@ public class DataInitializer implements CommandLineRunner {
         seedCuratedRichSarees();
         seedMensAndRichCoutureCollection();
         seedStateHeritageCoutureIfMissing();
+        backfillFlagshipOriginStates();
         seedCuratedProductReviewsIfMissing();
+    }
+
+    private void backfillFlagshipOriginStates() {
+        java.util.List<Product> all = productRepository.findAll();
+        java.util.List<Product> updated = new java.util.ArrayList<>();
+        for (Product p : all) {
+            if (p.getOriginState() != null && !p.getOriginState().isBlank()) {
+                continue;
+            }
+            String inferred = inferOriginState(p.getName(), p.getDescription());
+            if (inferred != null) {
+                p.setOriginState(inferred);
+                updated.add(p);
+            }
+        }
+        if (!updated.isEmpty()) {
+            productRepository.saveAll(updated);
+            log.info("Assigned authentic originState to {} flagship catalog products.", updated.size());
+        }
+    }
+
+    private String inferOriginState(String name, String description) {
+        String text = ((name != null ? name : "") + " " + (description != null ? description : "")).toLowerCase(java.util.Locale.ROOT);
+        if (text.contains("banarasi") || text.contains("varanasi") || text.contains("lucknow") || text.contains("awadh") || text.contains("kashi")) return "Uttar Pradesh";
+        if (text.contains("jodhpur") || text.contains("jaipur") || text.contains("mewar") || text.contains("udaipur") || text.contains("rajput") || text.contains("rajwada") || text.contains("marwar") || text.contains("gota patti") || text.contains("zardozi")) return "Rajasthan";
+        if (text.contains("patola") || text.contains("kutch") || text.contains("gujarat") || text.contains("bhujodi")) return "Gujarat";
+        if (text.contains("paithani") || text.contains("yeola")) return "Maharashtra";
+        if (text.contains("kanjivaram") || text.contains("kanjeevaram") || text.contains("kanchipuram") || text.contains("temple kurta")) return "Tamil Nadu";
+        if (text.contains("gadwal") || text.contains("nizam") || text.contains("deccan")) return "Telangana";
+        if (text.contains("muga") || text.contains("assam")) return "Assam";
+        if (text.contains("kashmir") || text.contains("pashmina")) return "Jammu & Kashmir";
+        if (text.contains("chanderi")) return "Madhya Pradesh";
+        return null;
     }
 
     private void seedStateHeritageCoutureIfMissing() {

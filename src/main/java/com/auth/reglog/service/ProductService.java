@@ -141,7 +141,8 @@ public class ProductService {
                     p.getOriginState() != null && p.getOriginState().trim().toLowerCase(Locale.ROOT).equals(targetState)
             );
         } else if (!Boolean.TRUE.equals(includeStateArchive) && (query == null || query.isBlank())) {
-            stream = stream.filter(p -> p.getOriginState() == null || p.getOriginState().isBlank());
+            // Unify in-stock Heritage items with HomePage catalog; hide out-of-stock unphotographed archive items
+            stream = stream.filter(p -> p.getStock() > 0 && p.getImages() != null && !p.getImages().isEmpty());
         }
 
         if (audience != null && !audience.isBlank() && !"ALL".equalsIgnoreCase(audience.trim())) {
