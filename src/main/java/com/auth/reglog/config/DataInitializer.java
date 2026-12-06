@@ -73,6 +73,7 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Categories already exist (count: {}). Checking curated couture catalog...", categoryRepository.count());
             seedCuratedRichSarees();
             seedMensAndRichCoutureCollection();
+            repairDuplicateProductImages();
             seedCuratedProductReviewsIfMissing();
             return;
         }
@@ -108,7 +109,7 @@ public class DataInitializer implements CommandLineRunner {
                 new ProductSeed("Noor-e-Kashmir Organza Bridal Anarkali",
                         "Layered silk organza silhouette embellished with Kashmiri tilla embroidery.",
                         new BigDecimal("32499.00"), 7,
-                        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80")
+                        "/images/couture/womens-noor-organza-anarkali.jpg")
         ));
 
         // 3. Kurta & Sets
@@ -116,15 +117,15 @@ public class DataInitializer implements CommandLineRunner {
                 new ProductSeed("Chanderi Tissue Anarkali Suit with Resham Threadwork",
                         "Elegant Chanderi tissue anarkali with resham threadwork and scalloped dupatta.",
                         new BigDecimal("9499.00"), 25,
-                        "https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&w=800&q=80"),
+                        "/images/couture/womens-chanderi-tissue-anarkali.jpg"),
                 new ProductSeed("Ivory Silk Straight Kurta with Gota Patti Detailing",
                         "Pure silk straight cut kurta set paired with farshi trousers and organza dupatta.",
                         new BigDecimal("7899.00"), 30,
-                        "https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=800&q=80"),
+                        "/images/couture/womens-ivory-gota-kurta.jpg"),
                 new ProductSeed("Angrakha Peplum Kurta with Dhoti Pants",
                         "Contemporary silhouette in handspun mulberry silk with mirror work accents.",
                         new BigDecimal("8299.00"), 18,
-                        "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&w=800&q=80")
+                        "/images/couture/womens-angrakha-peplum-dhoti.jpg")
         ));
 
         // 4. Contemporary Drapes
@@ -132,15 +133,15 @@ public class DataInitializer implements CommandLineRunner {
                 new ProductSeed("Champagne Georgette Drape Saree with Pearl Scalloped Border",
                         "Modern pre-draped silhouette in flowy georgette with hand-stitched pearl border.",
                         new BigDecimal("14899.00"), 15,
-                        "https://images.unsplash.com/photo-1609357605129-26f69add5d6e?auto=format&fit=crop&w=800&q=80"),
+                        "/images/couture/womens-champagne-pearl-drape.jpg"),
                 new ProductSeed("Emerald Green Satin Crepe Pre-Stitched Saree Gown",
                         "Sculpted evening saree gown with structured shoulder drape and crystal highlights.",
                         new BigDecimal("16499.00"), 10,
-                        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80"),
+                        "/images/couture/womens-emerald-satin-gown.jpg"),
                 new ProductSeed("Metallic Blush Concept Drape with Embellished Belt",
                         "Fluid pleated saree accompanied by an intricately embroidered statement belt.",
                         new BigDecimal("17999.00"), 12,
-                        "https://images.unsplash.com/photo-1594744803329-e58b31de8bf5?auto=format&fit=crop&w=800&q=80")
+                        "/images/couture/womens-metallic-blush-drape.jpg")
         ));
 
         log.info("Sample categories and products created successfully.");
@@ -311,25 +312,104 @@ public class DataInitializer implements CommandLineRunner {
                         "Banarasi Antique Zari Groom & Bride Doshaala Veil",
                         "Pure kadwa-woven Banarasi organza & silk heirloom wrap crafted for wedding ceremonies and festive draping.",
                         new BigDecimal("26999.00"), 11, artisanStoles,
-                        "/images/sarees/banarasi-emerald.jpg", "UNISEX", "Bridal"
+                        "/images/couture/unisex-banarasi-doshaala-veil.jpg", "UNISEX", "Bridal"
                 ),
                 new SareeSeed(
                         "Zardozi Crimson Heritage Bridal Lehenga Ensemble",
                         "Monumental 16-kali raw silk bridal lehenga adorned with zardozi marodi borders and dual organza dupattas.",
                         new BigDecimal("74999.00"), 4, festiveLehengas,
-                        "/images/sarees/patola-ruby.jpg", "WOMEN", "Bridal"
+                        "https://upload.wikimedia.org/wikipedia/commons/8/8d/Gagra_Choli.jpg", "WOMEN", "Bridal"
                 ),
                 new SareeSeed(
                         "Kanjeevaram Temple Gold Tissue Festive Lehenga",
                         "Skirt and choli crafted from pure korvai Kanchipuram tissue silk in rosewood gold with antique zari buttis.",
                         new BigDecimal("51499.00"), 7, festiveLehengas,
-                        "/images/sarees/kanchipuram-rose.jpg", "WOMEN", "Festive & Diwali"
+                        "/images/couture/womens-kanjeevaram-gold-lehenga.jpg", "WOMEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Royal Plum Banarasi Silk Organza Saree",
+                        "Sheer plum-violet Banarasi organza woven with silver-gold floral zari jaal for evening festivities.",
+                        new BigDecimal("29499.00"), 9, getOrCreateCategory("Heritage Sarees"),
+                        "/images/sarees/banarasi-plum-organza.jpg", "WOMEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Jodhpuri Pastel Rose-Gold Mirrorwork Lehenga",
+                        "Sun-kissed rose-gold lehenga featuring handcrafted gota patti and real mirrorwork borders.",
+                        new BigDecimal("46999.00"), 6, festiveLehengas,
+                        "/images/couture/womens-jodhpuri-pastel-lehenga.jpg", "WOMEN", "Bridal"
+                ),
+                new SareeSeed(
+                        "Kutch Gajji Silk Bandhani Festive Drape",
+                        "Authentic Bhujodi tie-dye gajji silk saree accented with lagdi patta gold zari pallu.",
+                        new BigDecimal("24499.00"), 10, getOrCreateCategory("Contemporary Drapes"),
+                        "https://upload.wikimedia.org/wikipedia/commons/e/ec/Crape_silk_fabric_Banarasi_work_bandhani_saree.jpg", "WOMEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Indigo Royal Silk Embroidered Bridal Lehenga",
+                        "Midnight indigo pure silk lehenga set finished with antique gold zardozi floral motifs.",
+                        new BigDecimal("54999.00"), 5, festiveLehengas,
+                        "https://upload.wikimedia.org/wikipedia/commons/d/d1/Ethnic_wear_for_women_Blue_Lehenga.png", "WOMEN", "Wedding Guest"
+                ),
+                new SareeSeed(
+                        "Rajwada Ivory & Gold Heritage Sherwani",
+                        "Regal Rajput-inspired ivory silk sherwani tailored with hand-embroidered gold collar and churidar.",
+                        new BigDecimal("38999.00"), 8, mensSherwanis,
+                        "https://upload.wikimedia.org/wikipedia/commons/a/a1/Rajput_Sherwani_2014-04-23_04-27.JPG", "MEN", "Bridal"
+                ),
+                new SareeSeed(
+                        "Jodhpuri Royal Brocade Wedding Sherwani",
+                        "Structured heritage brocade wedding sherwani crafted for baraat processions and receptions.",
+                        new BigDecimal("41499.00"), 6, mensSherwanis,
+                        "https://upload.wikimedia.org/wikipedia/commons/d/d9/Rajput_Sherwani_style_2014-04-23_03-01.JPG", "MEN", "Wedding Guest"
+                ),
+                new SareeSeed(
+                        "Indigo Handspun Khadi Festive Kurta",
+                        "Breathable handspun indigo khadi kurta tailored with crisp mandarin collar for daytime pujas.",
+                        new BigDecimal("6899.00"), 22, getOrCreateCategory("Kurta & Sets"),
+                        "https://upload.wikimedia.org/wikipedia/commons/c/c5/Blue_khadi_kurta.jpg", "MEN", "Festive & Diwali"
+                ),
+                new SareeSeed(
+                        "Sandalwood Button Raw Silk Classic Kurta",
+                        "Pure raw silk kurta finished with hand-carved sandalwood buttons for temple and festive occasions.",
+                        new BigDecimal("8499.00"), 18, getOrCreateCategory("Kurta & Sets"),
+                        "https://upload.wikimedia.org/wikipedia/commons/3/31/Kurta_traditional_front_sandalwood_buttons.jpg", "MEN", "Puja & Temple"
                 )
         );
 
         int inserted = seedCollectionList(premiumCouture);
         if (inserted > 0) {
             log.info("Seeded {} Men's, Women's & Unisex luxury couture pieces into catalog.", inserted);
+        }
+    }
+
+    private void repairDuplicateProductImages() {
+        java.util.Map<String, String> uniqueImageOverrides = java.util.Map.ofEntries(
+                java.util.Map.entry("Noor-e-Kashmir Organza Bridal Anarkali", "/images/couture/womens-noor-organza-anarkali.jpg"),
+                java.util.Map.entry("Chanderi Tissue Anarkali Suit with Resham Threadwork", "/images/couture/womens-chanderi-tissue-anarkali.jpg"),
+                java.util.Map.entry("Ivory Silk Straight Kurta with Gota Patti Detailing", "/images/couture/womens-ivory-gota-kurta.jpg"),
+                java.util.Map.entry("Angrakha Peplum Kurta with Dhoti Pants", "/images/couture/womens-angrakha-peplum-dhoti.jpg"),
+                java.util.Map.entry("Champagne Georgette Drape Saree with Pearl Scalloped Border", "/images/couture/womens-champagne-pearl-drape.jpg"),
+                java.util.Map.entry("Emerald Green Satin Crepe Pre-Stitched Saree Gown", "/images/couture/womens-emerald-satin-gown.jpg"),
+                java.util.Map.entry("Metallic Blush Concept Drape with Embellished Belt", "/images/couture/womens-metallic-blush-drape.jpg"),
+                java.util.Map.entry("Banarasi Antique Zari Groom & Bride Doshaala Veil", "/images/couture/unisex-banarasi-doshaala-veil.jpg"),
+                java.util.Map.entry("Zardozi Crimson Heritage Bridal Lehenga Ensemble", "https://upload.wikimedia.org/wikipedia/commons/8/8d/Gagra_Choli.jpg"),
+                java.util.Map.entry("Kanjeevaram Temple Gold Tissue Festive Lehenga", "/images/couture/womens-kanjeevaram-gold-lehenga.jpg")
+        );
+
+        int repaired = 0;
+        for (Product product : productRepository.findByDeletedFalse()) {
+            String desiredUrl = uniqueImageOverrides.get(product.getName());
+            if (desiredUrl != null && product.getImages() != null && !product.getImages().isEmpty()) {
+                String currentUrl = product.getImages().get(0).getImageUrl();
+                if (!desiredUrl.equals(currentUrl)) {
+                    product.getImages().get(0).setImageUrl(desiredUrl);
+                    productRepository.save(product);
+                    repaired++;
+                }
+            }
+        }
+        if (repaired > 0) {
+            log.info("Repaired {} duplicate product images with unique couture photography.", repaired);
         }
     }
 
