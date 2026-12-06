@@ -40,13 +40,13 @@ public class DataInitializer implements CommandLineRunner {
     private final CouponRepository couponRepository;
     private final PasswordEncoder passwordEncoder;
 
-    @Value("${app.admin.username:admin}")
+    @Value("${app.admin.username:ansh}")
     private String adminUsername;
 
-    @Value("${app.admin.email:admin@siyavastra.com}")
+    @Value("${app.admin.email:Ansh@siyavastra.com}")
     private String adminEmail;
 
-    @Value("${app.admin.password:Admin@123}")
+    @Value("${app.admin.password:Ansh@123}")
     private String adminPassword;
 
     public DataInitializer(CategoryRepository categoryRepository,
@@ -486,25 +486,36 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedDefaultAdminIfMissing() {
-        if (userRepository.existsByRole(Role.ADMIN)) {
-            return;
-        }
         String cleanUsername = adminUsername.trim();
         String cleanEmail = adminEmail.trim().toLowerCase();
-        if (userRepository.existsByUsername(cleanUsername) || userRepository.existsByEmail(cleanEmail)) {
-            log.warn("Default admin username/email already exists with non-ADMIN role; skipping admin seed.");
-            return;
-        }
-        User admin = User.builder()
-                .username(cleanUsername)
-                .email(cleanEmail)
-                .password(passwordEncoder.encode(adminPassword))
-                .fullName("System Administrator")
-                .role(Role.ADMIN)
-                .active(true)
-                .build();
-        userRepository.save(admin);
-        log.info("Default ADMIN user created from configuration: {}", cleanUsername);
+
+        userRepository.findByEmail(cleanEmail).ifPresentOrElse(existing -> {
+            existing.setRole(Role.ADMIN);
+            existing.setAdminTier("MAIN_ADMIN");
+            existing.setAdminPermissions("ALL");
+            existing.setActive(true);
+            if (existing.getFullName() == null || existing.getFullName().isBlank()) {
+                existing.setFullName("Ansh Sharma");
+            }
+            userRepository.save(existing);
+            log.info("Verified Main Admin account: {}", cleanEmail);
+        }, () -> {
+            String uniqueUsername = userRepository.existsByUsername(cleanUsername)
+                    ? cleanEmail
+                    : cleanUsername;
+            User admin = User.builder()
+                    .username(uniqueUsername)
+                    .email(cleanEmail)
+                    .password(passwordEncoder.encode(adminPassword))
+                    .fullName("Ansh Sharma")
+                    .role(Role.ADMIN)
+                    .active(true)
+                    .build();
+            admin.setAdminTier("MAIN_ADMIN");
+            admin.setAdminPermissions("ALL");
+            userRepository.save(admin);
+            log.info("Main ADMIN user created: {} ({})", uniqueUsername, cleanEmail);
+        });
     }
 
     private void createCategoryWithProducts(String categoryName, List<ProductSeed> products) {

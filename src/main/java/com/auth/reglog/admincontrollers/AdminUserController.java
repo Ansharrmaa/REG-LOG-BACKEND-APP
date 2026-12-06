@@ -49,4 +49,17 @@ public class AdminUserController {
         AdminUserResponse updated = adminUserService.modifyUser(id, request);
         return ResponseEntity.ok(ApiResponse.of("User updated successfully", updated));
     }
+
+    @PutMapping("/{id}/status")
+    public ResponseEntity<ApiResponse> updateUserStatus(
+            @PathVariable("id") Long id,
+            @RequestBody java.util.Map<String, Boolean> body
+    ) {
+        boolean active = body != null && Boolean.TRUE.equals(body.get("active"));
+        AdminUserResponse updated = adminUserService.setUserActiveStatus(id, active);
+        return ResponseEntity.ok(ApiResponse.of(
+                active ? "Account reactivated" : "Account suspended",
+                updated
+        ));
+    }
 }

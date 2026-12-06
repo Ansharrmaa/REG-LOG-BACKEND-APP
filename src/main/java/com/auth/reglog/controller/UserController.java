@@ -49,13 +49,16 @@ public class UserController {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok(new AuthResponse(
+        AuthResponse res = new AuthResponse(
                 user.getId(),
                 user.getUsername(),
                 user.getRole().name(),
                 user.getEmail(),
                 user.getFullName(),
                 user.getMobileNumber()
-        ));
+        );
+        res.setAdminTier(user.getEffectiveAdminTier());
+        res.setAdminPermissions(user.getEffectiveAdminPermissionList());
+        return ResponseEntity.ok(res);
     }
 }

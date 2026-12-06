@@ -14,6 +14,8 @@ public class AuthResponse {
     private String email;
     private String fullName;
     private String mobileNumber;
+    private String adminTier;
+    private java.util.List<String> adminPermissions;
     private String message;
     private String accessToken;
 
@@ -82,5 +84,21 @@ public class AuthResponse {
 
     public void setAccessToken(String accessToken) {
         this.accessToken = accessToken;
+    }
+
+    public String getAdminTier() {
+        return adminTier;
+    }
+
+    public void setAdminTier(String adminTier) {
+        this.adminTier = adminTier;
+    }
+
+    public java.util.List<String> getAdminPermissions() {
+        return adminPermissions;
+    }
+
+    public void setAdminPermissions(java.util.List<String> adminPermissions) {
+        this.adminPermissions = adminPermissions;
     }
 }

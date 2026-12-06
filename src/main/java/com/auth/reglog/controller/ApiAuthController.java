@@ -122,6 +122,8 @@ public class ApiAuthController {
                 user.getFullName(),
                 user.getMobileNumber()
         );
+        authRes.setAdminTier(user.getEffectiveAdminTier());
+        authRes.setAdminPermissions(user.getEffectiveAdminPermissionList());
         authRes.setAccessToken(tokenStr);
         return ResponseEntity.ok(authRes);
     }
@@ -157,6 +159,8 @@ public class ApiAuthController {
                 user.getFullName(),
                 user.getMobileNumber()
         );
+        authRes.setAdminTier(user.getEffectiveAdminTier());
+        authRes.setAdminPermissions(user.getEffectiveAdminPermissionList());
         authRes.setAccessToken(tokenStr);
         return ResponseEntity.ok(authRes);
     }

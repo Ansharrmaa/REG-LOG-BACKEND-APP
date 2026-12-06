@@ -39,6 +39,12 @@ public class User {
     @Column(name = "is_active", nullable = false)
     private boolean active = true;
 
+    @Column(name = "admin_tier", length = 30)
+    private String adminTier;
+
+    @Column(name = "admin_permissions", length = 500)
+    private String adminPermissions;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -230,5 +236,47 @@ public class User {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public String getAdminTier() {
+        return adminTier;
+    }
+
+    public void setAdminTier(String adminTier) {
+        this.adminTier = adminTier;
+    }
+
+    public String getAdminPermissions() {
+        return adminPermissions;
+    }
+
+    public void setAdminPermissions(String adminPermissions) {
+        this.adminPermissions = adminPermissions;
+    }
+
+    @Transient
+    public String getEffectiveAdminTier() {
+        if (this.role != Role.ADMIN) return null;
+        return (this.adminTier == null || this.adminTier.isBlank()) ? "MAIN_ADMIN" : this.adminTier.trim().toUpperCase(java.util.Locale.ROOT);
+    }
+
+    @Transient
+    public java.util.List<String> getEffectiveAdminPermissionList() {
+        if (this.role != Role.ADMIN) return java.util.List.of();
+        if ("MAIN_ADMIN".equals(getEffectiveAdminTier())) {
+            return java.util.List.of("OVERVIEW", "INVENTORY", "ORDERS", "PROMOTIONS", "SUPPORT", "USERS", "REPORTS", "AUDIT_LOGS", "ASK_AI");
+        }
+        if (this.adminPermissions == null || this.adminPermissions.isBlank()) {
+            return java.util.List.of("OVERVIEW");
+        }
+        java.util.List<String> list = new java.util.ArrayList<>();
+        list.add("OVERVIEW");
+        for (String p : this.adminPermissions.split(",")) {
+            String trimmed = p.trim().toUpperCase(java.util.Locale.ROOT);
+            if (!trimmed.isEmpty() && !list.contains(trimmed)) {
+                list.add(trimmed);
+            }
+        }
+        return list;
     }
 }

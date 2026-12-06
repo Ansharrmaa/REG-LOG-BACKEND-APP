@@ -71,6 +71,15 @@ public class AdminUserService {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Mobile number is already registered");
         }
 
+        String requestedTier = req.getAdminTier() != null && "MAIN_ADMIN".equalsIgnoreCase(req.getAdminTier().trim())
+                ? "MAIN_ADMIN"
+                : "SUB_ADMIN";
+
+        User actor = resolveCurrentActor();
+        if (actor != null && !"MAIN_ADMIN".equals(actor.getEffectiveAdminTier())) {
+            throw new AuthException(HttpStatus.FORBIDDEN, "Only the Main Admin can create new admins or sub-admins.");
+        }
+
         User admin = User.builder()
                 .username(cleanUsername)
                 .email(cleanEmail)
@@ -80,6 +89,12 @@ public class AdminUserService {
                 .role(Role.ADMIN)
                 .active(true)
                 .build();
+        admin.setAdminTier(requestedTier);
+        if ("MAIN_ADMIN".equals(requestedTier)) {
+            admin.setAdminPermissions("ALL");
+        } else {
+            admin.setAdminPermissions(normalizePermissions(req.getAdminPermissions()));
+        }
 
         User saved = userRepository.save(admin);
         if (auditLogService != null) {
@@ -87,7 +102,7 @@ public class AdminUserService {
                     "CREATE_ADMIN",
                     "USER",
                     String.valueOf(saved.getId()),
-                    "Provisioned ADMIN account " + saved.getUsername() + " (" + saved.getEmail() + ")"
+                    "Provisioned " + requestedTier + " " + saved.getUsername() + " (" + saved.getEmail() + ")"
             );
         }
         return toAdminUserResponse(saved);
@@ -118,9 +133,40 @@ public class AdminUserService {
             throw new AuthException(HttpStatus.BAD_REQUEST, "Email is already used by another user");
         }
 
+        User actor = resolveCurrentActor();
+        if (actor != null && !"MAIN_ADMIN".equals(actor.getEffectiveAdminTier()) && user.getRole() == Role.ADMIN) {
+            throw new AuthException(HttpStatus.FORBIDDEN, "Only the Main Admin can modify admin or sub-admin accounts.");
+        }
+        if ("ansh@siyavastra.com".equalsIgnoreCase(user.getEmail()) && req.getRole() != Role.ADMIN) {
+            throw new AuthException(HttpStatus.FORBIDDEN, "Root Main Admin (Ansh@siyavastra.com) cannot be demoted.");
+        }
+
         user.setUsername(cleanUsername);
         user.setEmail(cleanEmail);
         user.setRole(req.getRole());
+
+        if (req.getRole() == Role.ADMIN) {
+            if (req.getAdminTier() != null && !req.getAdminTier().isBlank()) {
+                String tier = "MAIN_ADMIN".equalsIgnoreCase(req.getAdminTier().trim()) ? "MAIN_ADMIN" : "SUB_ADMIN";
+                if ("ansh@siyavastra.com".equalsIgnoreCase(user.getEmail())) {
+                    tier = "MAIN_ADMIN";
+                }
+                user.setAdminTier(tier);
+            } else if (user.getAdminTier() == null) {
+                user.setAdminTier("SUB_ADMIN");
+            }
+            if ("MAIN_ADMIN".equals(user.getEffectiveAdminTier())) {
+                user.setAdminPermissions("ALL");
+            } else if (req.getAdminPermissions() != null) {
+                user.setAdminPermissions(normalizePermissions(req.getAdminPermissions()));
+            }
+        } else {
+            user.setAdminTier(null);
+            user.setAdminPermissions(null);
+        }
+        if (req.getActive() != null && !"ansh@siyavastra.com".equalsIgnoreCase(user.getEmail())) {
+            user.setActive(req.getActive());
+        }
 
         User saved = userRepository.save(user);
         if (auditLogService != null) {
@@ -129,9 +175,59 @@ public class AdminUserService {
                     "USER",
                     String.valueOf(saved.getId()),
                     "Updated user " + saved.getUsername() + " -> role=" + saved.getRole()
+                            + (saved.getAdminTier() != null ? " (" + saved.getAdminTier() + ")" : "")
             );
         }
         return toAdminUserResponse(saved);
+    }
+
+    @Transactional
+    public AdminUserResponse setUserActiveStatus(Long userId, boolean active) {
+        User actor = resolveCurrentActor();
+        if (actor != null && !"MAIN_ADMIN".equals(actor.getEffectiveAdminTier())) {
+            throw new AuthException(HttpStatus.FORBIDDEN, "Only the Main Admin can suspend or reactivate accounts.");
+        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "User not found"));
+        if ("ansh@siyavastra.com".equalsIgnoreCase(user.getEmail())) {
+            throw new AuthException(HttpStatus.FORBIDDEN, "Root Main Admin account cannot be suspended.");
+        }
+        if (actor != null && actor.getId().equals(user.getId()) && !active) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "You cannot suspend your own active session.");
+        }
+        user.setActive(active);
+        User saved = userRepository.save(user);
+        if (auditLogService != null) {
+            auditLogService.record(
+                    "UPDATE_USER_STATUS",
+                    "USER",
+                    String.valueOf(saved.getId()),
+                    "Set user " + saved.getUsername() + " active=" + active
+            );
+        }
+        return toAdminUserResponse(saved);
+    }
+
+    private User resolveCurrentActor() {
+        Authentication auth = SecurityContextHolder.getContext() != null
+                ? SecurityContextHolder.getContext().getAuthentication()
+                : null;
+        if (auth == null || auth.getName() == null || auth.getName().isBlank()) return null;
+        return userRepository.findByUsername(auth.getName())
+                .or(() -> userRepository.findByEmail(auth.getName()))
+                .orElse(null);
+    }
+
+    private String normalizePermissions(java.util.List<String> perms) {
+        if (perms == null || perms.isEmpty()) return "OVERVIEW";
+        java.util.List<String> clean = new java.util.ArrayList<>();
+        for (String p : perms) {
+            if (p != null && !p.isBlank()) {
+                String upper = p.trim().toUpperCase(java.util.Locale.ROOT);
+                if (!clean.contains(upper)) clean.add(upper);
+            }
+        }
+        return clean.isEmpty() ? "OVERVIEW" : String.join(",", clean);
     }
 
     private AdminUserResponse toAdminUserResponse(User u) {
@@ -140,6 +236,9 @@ public class AdminUserService {
             u.getUsername(),
             u.getEmail(),
             u.getRole(),
+            u.getEffectiveAdminTier(),
+            u.getEffectiveAdminPermissionList(),
+            u.isActive(),
             u.getCreatedAt()
         );
     }
