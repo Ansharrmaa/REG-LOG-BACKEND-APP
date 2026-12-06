@@ -1,9 +1,13 @@
 package com.auth.reglog.admincontrollers;
 
+import com.auth.reglog.adminservices.AdminAiAnalystService;
+import com.auth.reglog.dto.request.ChatRequest;
 import com.auth.reglog.dto.response.ApiResponse;
 import com.auth.reglog.service.RagChatService;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -14,9 +18,11 @@ import java.util.Map;
 public class AdminChatController {
 
     private final RagChatService ragChatService;
+    private final AdminAiAnalystService adminAiAnalystService;
 
-    public AdminChatController(RagChatService ragChatService) {
+    public AdminChatController(RagChatService ragChatService, AdminAiAnalystService adminAiAnalystService) {
         this.ragChatService = ragChatService;
+        this.adminAiAnalystService = adminAiAnalystService;
     }
 
     @PostMapping("/sync")
@@ -30,5 +36,11 @@ public class AdminChatController {
                 "spaceConfigured", configured,
                 "totalChunks", totalChunks
         )));
+    }
+
+    @PostMapping("/ask")
+    public ResponseEntity<ApiResponse> askAdminAnalyst(@Valid @RequestBody ChatRequest request) {
+        Map<String, Object> result = adminAiAnalystService.analyze(request);
+        return ResponseEntity.ok(ApiResponse.of("Admin analytics reply generated", result));
     }
 }

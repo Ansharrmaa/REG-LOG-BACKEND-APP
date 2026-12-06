@@ -1,24 +1,40 @@
 package com.auth.reglog.adminservices;
 
 import com.auth.reglog.dto.request.AdminModifyUserRequest;
+import com.auth.reglog.dto.request.CreateAdminRequest;
 import com.auth.reglog.dto.response.AdminUserResponse;
+import com.auth.reglog.entity.Role;
 import com.auth.reglog.entity.User;
 import com.auth.reglog.exception.AuthException;
 import com.auth.reglog.repository.UserRepository;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 /**
- * Admin service for viewing and modifying user accounts (never returns passwords).
+ * Admin service for viewing, creating admins, and modifying user accounts (never returns passwords).
  */
 @Service
 public class AdminUserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public AdminUserService(UserRepository userRepository) {
+    public AdminUserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminUserResponse> listUsers() {
+        return userRepository.findAll(Sort.by(Sort.Direction.DESC, "id"))
+                .stream()
+                .map(this::toAdminUserResponse)
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -26,6 +42,37 @@ public class AdminUserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "User not found"));
         return toAdminUserResponse(user);
+    }
+
+    @Transactional
+    public AdminUserResponse createAdmin(CreateAdminRequest req) {
+        String cleanUsername = req.getUsername().trim();
+        String cleanEmail = req.getEmail().trim().toLowerCase();
+        String cleanMobile = (req.getMobileNumber() != null && !req.getMobileNumber().trim().isEmpty())
+                ? req.getMobileNumber().trim()
+                : null;
+
+        if (userRepository.existsByUsername(cleanUsername)) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Username is already registered");
+        }
+        if (userRepository.existsByEmail(cleanEmail)) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Email is already registered");
+        }
+        if (cleanMobile != null && userRepository.existsByMobileNumber(cleanMobile)) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Mobile number is already registered");
+        }
+
+        User admin = User.builder()
+                .username(cleanUsername)
+                .email(cleanEmail)
+                .fullName(req.getFullName().trim())
+                .mobileNumber(cleanMobile)
+                .password(passwordEncoder.encode(req.getPassword()))
+                .role(Role.ADMIN)
+                .active(true)
+                .build();
+
+        return toAdminUserResponse(userRepository.save(admin));
     }
 
     @Transactional
