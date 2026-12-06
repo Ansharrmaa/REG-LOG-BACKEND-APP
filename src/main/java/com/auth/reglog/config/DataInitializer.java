@@ -395,7 +395,7 @@ public class DataInitializer implements CommandLineRunner {
                 java.util.Map.entry("Banarasi Antique Zari Groom & Bride Doshaala Veil", "/images/couture/unisex-banarasi-doshaala-veil.jpg"),
                 java.util.Map.entry("Zardozi Crimson Heritage Bridal Lehenga Ensemble", "https://upload.wikimedia.org/wikipedia/commons/3/31/Lehenga-Choli_%286375587865%29.jpg"),
                 java.util.Map.entry("Kanjeevaram Temple Gold Tissue Festive Lehenga", "/images/couture/womens-kanjeevaram-gold-lehenga.jpg"),
-                java.util.Map.entry("Kanjeevaram Temple Border Silk Saree in Royal Purple", "https://upload.wikimedia.org/wikipedia/commons/e/e1/Shrimaa_banarasi_saree.jpg"),
+                java.util.Map.entry("Kanjeevaram Temple Border Silk Saree in Royal Purple", "https://upload.wikimedia.org/wikipedia/commons/9/93/Traditional_Bridal_Silk_Saree_%E2%80%93_Kanchipuram_Style.jpg"),
                 java.util.Map.entry("Pashmina Kashmiri Embroidered Stole in Midnight Blue", "https://upload.wikimedia.org/wikipedia/commons/2/27/Embroidered-pashmina-shawl.jpg")
         );
 
@@ -412,7 +412,7 @@ public class DataInitializer implements CommandLineRunner {
                 "/images/couture/womens-jodhpuri-pastel-lehenga.jpg",
                 "/images/sarees/banarasi-plum-organza.jpg",
                 "https://upload.wikimedia.org/wikipedia/commons/3/31/Lehenga-Choli_%286375587865%29.jpg",
-                "https://upload.wikimedia.org/wikipedia/commons/e/e1/Shrimaa_banarasi_saree.jpg",
+                "https://upload.wikimedia.org/wikipedia/commons/9/93/Traditional_Bridal_Silk_Saree_%E2%80%93_Kanchipuram_Style.jpg",
                 "https://upload.wikimedia.org/wikipedia/commons/e/e9/Banarasi_Silk_Saree.jpg",
                 "https://upload.wikimedia.org/wikipedia/commons/2/27/Embroidered-pashmina-shawl.jpg",
                 "https://upload.wikimedia.org/wikipedia/commons/d/d3/Pashmina-boteh.jpg",
@@ -435,7 +435,7 @@ public class DataInitializer implements CommandLineRunner {
                 repaired++;
             }
 
-            if (currentUrl != null && (!seenUrls.add(currentUrl) || currentUrl.contains("Gagra_Choli.jpg"))) {
+            if (currentUrl != null && (!seenUrls.add(currentUrl) || currentUrl.contains("Gagra_Choli.jpg") || currentUrl.contains("Shrimaa_banarasi_saree.jpg"))) {
                 for (String candidate : backupUniquePool) {
                     if (seenUrls.add(candidate)) {
                         product.getImages().get(0).setImageUrl(candidate);
