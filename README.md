@@ -15,7 +15,7 @@
 - **Customer Storefront (Vercel):** https://siya-vastra.vercel.app
 - **Admin Console:** https://siya-vastra.vercel.app/admin
 - **Backend API (Render):** https://siya-vastra-backend.onrender.com
-- **Frontend Repository:** `Ansharrmaa/REG-LOG-FRONTEND-APP` *(recommended rename: `siya-vastra-ai-commerce-pwa`)*
+- **Frontend Repository:** [Ansharrmaa/Siya-Vastra-AI-Commerce-PWA](https://github.com/Ansharrmaa/Siya-Vastra-AI-Commerce-PWA)
 
 ---
 
