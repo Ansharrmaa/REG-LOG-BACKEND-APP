@@ -7,8 +7,11 @@ import com.auth.reglog.entity.Role;
 import com.auth.reglog.entity.User;
 import com.auth.reglog.exception.AuthException;
 import com.auth.reglog.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,10 +26,16 @@ public class AdminUserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private AdminAuditLogService auditLogService;
 
     public AdminUserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+    }
+
+    @Autowired(required = false)
+    public void setAuditLogService(AdminAuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
     }
 
     @Transactional(readOnly = true)
@@ -72,13 +81,32 @@ public class AdminUserService {
                 .active(true)
                 .build();
 
-        return toAdminUserResponse(userRepository.save(admin));
+        User saved = userRepository.save(admin);
+        if (auditLogService != null) {
+            auditLogService.record(
+                    "CREATE_ADMIN",
+                    "USER",
+                    String.valueOf(saved.getId()),
+                    "Provisioned ADMIN account " + saved.getUsername() + " (" + saved.getEmail() + ")"
+            );
+        }
+        return toAdminUserResponse(saved);
     }
 
     @Transactional
     public AdminUserResponse modifyUser(Long userId, AdminModifyUserRequest req) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "User not found"));
+
+        Authentication auth = SecurityContextHolder.getContext() != null
+                ? SecurityContextHolder.getContext().getAuthentication()
+                : null;
+        String currentPrincipal = auth != null ? auth.getName() : null;
+        if (currentPrincipal != null
+                && (currentPrincipal.equalsIgnoreCase(user.getUsername()) || currentPrincipal.equalsIgnoreCase(user.getEmail()))
+                && req.getRole() != Role.ADMIN) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "You cannot demote your own active admin account.");
+        }
 
         String cleanUsername = req.getUsername().trim();
         String cleanEmail = req.getEmail().trim().toLowerCase();
@@ -95,6 +123,14 @@ public class AdminUserService {
         user.setRole(req.getRole());
 
         User saved = userRepository.save(user);
+        if (auditLogService != null) {
+            auditLogService.record(
+                    "MODIFY_USER",
+                    "USER",
+                    String.valueOf(saved.getId()),
+                    "Updated user " + saved.getUsername() + " -> role=" + saved.getRole()
+            );
+        }
         return toAdminUserResponse(saved);
     }
 

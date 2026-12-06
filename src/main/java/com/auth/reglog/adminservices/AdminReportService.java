@@ -4,11 +4,14 @@ import com.auth.reglog.dto.response.AdminBusinessReportResponse;
 import com.auth.reglog.dto.response.AdminBusinessReportResponse.AdminCategorySaleResponse;
 import com.auth.reglog.dto.response.AdminTimeSeriesReportResponse;
 import com.auth.reglog.dto.response.AdminTimeSeriesReportResponse.TimeSeriesBucket;
+import com.auth.reglog.entity.CartItem;
 import com.auth.reglog.entity.Order;
 import com.auth.reglog.entity.OrderItem;
 import com.auth.reglog.entity.OrderStatus;
 import com.auth.reglog.exception.AuthException;
+import com.auth.reglog.repository.CartItemRepository;
 import com.auth.reglog.repository.OrderRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,10 +37,16 @@ import java.util.Map;
 public class AdminReportService {
 
     private final OrderRepository orderRepository;
+    private CartItemRepository cartItemRepository;
     private static final ZoneId REPORT_ZONE = ZoneId.systemDefault();
 
     public AdminReportService(OrderRepository orderRepository) {
         this.orderRepository = orderRepository;
+    }
+
+    @Autowired(required = false)
+    public void setCartItemRepository(CartItemRepository cartItemRepository) {
+        this.cartItemRepository = cartItemRepository;
     }
 
     @Transactional(readOnly = true)
@@ -287,5 +296,76 @@ public class AdminReportService {
         res.setCategorySales(categorySales);
         res.setHasSales(totalOrders > 0);
         return res;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> getCohortAndAbandonmentAnalytics() {
+        List<Order> allOrders = orderRepository.findAll();
+
+        long checkoutDropOffOrders = 0;
+        Map<Long, Long> successfulOrdersPerUser = new LinkedHashMap<>();
+        Map<Long, BigDecimal> spendPerUser = new LinkedHashMap<>();
+
+        for (Order o : allOrders) {
+            OrderStatus st = o.getStatus();
+            if (st == OrderStatus.PAYMENT_PENDING || st == OrderStatus.PAYMENT_FAILED || st == OrderStatus.EXPIRED) {
+                checkoutDropOffOrders++;
+            } else if (st == OrderStatus.SUCCESS || st == OrderStatus.PAID || st == OrderStatus.CONFIRMED) {
+                if (o.getUser() != null && o.getUser().getId() != null) {
+                    Long uid = o.getUser().getId();
+                    successfulOrdersPerUser.merge(uid, 1L, Long::sum);
+                    BigDecimal amt = o.getTotalAmount() != null ? o.getTotalAmount() : BigDecimal.ZERO;
+                    spendPerUser.merge(uid, amt, BigDecimal::add);
+                }
+            }
+        }
+
+        long uniqueBuyersCount = successfulOrdersPerUser.size();
+        long repeatBuyersCount = successfulOrdersPerUser.values().stream().filter(c -> c >= 2).count();
+        double repeatBuyerRatePct = uniqueBuyersCount > 0
+                ? Math.round((repeatBuyersCount * 1000.0) / uniqueBuyersCount) / 10.0
+                : 0.0;
+        BigDecimal topCustomerLtv = spendPerUser.values().stream()
+                .max(BigDecimal::compareTo)
+                .orElse(BigDecimal.ZERO);
+
+        List<CartItem> cartItems = cartItemRepository != null ? cartItemRepository.findAll() : List.of();
+        java.util.Set<Long> activeCartUserIds = new java.util.HashSet<>();
+        BigDecimal activeCartValue = BigDecimal.ZERO;
+        Map<String, Integer> productCartDemand = new LinkedHashMap<>();
+
+        for (CartItem ci : cartItems) {
+            if (ci.getUser() != null && ci.getUser().getId() != null) {
+                activeCartUserIds.add(ci.getUser().getId());
+            }
+            if (ci.getProduct() != null && ci.getProduct().getPrice() != null) {
+                activeCartValue = activeCartValue.add(
+                        ci.getProduct().getPrice().multiply(BigDecimal.valueOf(ci.getQuantity()))
+                );
+                productCartDemand.merge(ci.getProduct().getName(), ci.getQuantity(), Integer::sum);
+            }
+        }
+
+        List<Map<String, Object>> topCartProducts = productCartDemand.entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getValue(), a.getValue()))
+                .limit(5)
+                .map(e -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("productName", e.getKey());
+                    row.put("cartUnits", e.getValue());
+                    return row;
+                })
+                .toList();
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("activeCartUsers", activeCartUserIds.size());
+        result.put("activeCartValue", activeCartValue);
+        result.put("checkoutDropOffOrders", checkoutDropOffOrders);
+        result.put("uniqueBuyersCount", uniqueBuyersCount);
+        result.put("repeatBuyersCount", repeatBuyersCount);
+        result.put("repeatBuyerRatePct", repeatBuyerRatePct);
+        result.put("topCustomerLtv", topCustomerLtv);
+        result.put("topCartProducts", topCartProducts);
+        return result;
     }
 }

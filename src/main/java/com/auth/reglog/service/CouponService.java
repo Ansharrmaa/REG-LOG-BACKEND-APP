@@ -1,5 +1,6 @@
 package com.auth.reglog.service;
 
+import com.auth.reglog.dto.request.AdminCouponRequest;
 import com.auth.reglog.entity.CartItem;
 import com.auth.reglog.entity.Coupon;
 import com.auth.reglog.entity.User;
@@ -133,5 +134,73 @@ public class CouponService {
                 shippingFee,
                 finalTotal
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> listAllCouponsForAdmin() {
+        return couponRepository.findAll().stream()
+                .sorted((a, b) -> Long.compare(b.getId(), a.getId()))
+                .map(this::toAdminCouponMap)
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> createCoupon(AdminCouponRequest req) {
+        String code = req.getCode().trim().toUpperCase(Locale.ROOT);
+        if (couponRepository.findByCodeIgnoreCase(code).isPresent()) {
+            throw new AuthException(HttpStatus.CONFLICT, "Coupon code '" + code + "' already exists.");
+        }
+
+        Coupon.DiscountType type;
+        try {
+            type = Coupon.DiscountType.valueOf(req.getDiscountType().trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Discount type must be FLAT or PERCENTAGE.");
+        }
+
+        if (type == Coupon.DiscountType.PERCENTAGE && req.getDiscountValue().compareTo(BigDecimal.valueOf(90)) > 0) {
+            throw new AuthException(HttpStatus.BAD_REQUEST, "Percentage discount cannot exceed 90%.");
+        }
+
+        Coupon coupon = new Coupon();
+        coupon.setCode(code);
+        coupon.setDescription(req.getDescription().trim());
+        coupon.setDiscountType(type);
+        coupon.setDiscountValue(req.getDiscountValue());
+        coupon.setMinOrderAmount(req.getMinOrderAmount() != null ? req.getMinOrderAmount() : BigDecimal.ZERO);
+        coupon.setMaxDiscountAmount(req.getMaxDiscountAmount());
+        coupon.setActive(req.getActive() == null || req.getActive());
+        coupon.setExpiresAt(req.getExpiresAt());
+
+        return toAdminCouponMap(couponRepository.save(coupon));
+    }
+
+    @Transactional
+    public Map<String, Object> toggleCouponActive(Long id) {
+        Coupon coupon = couponRepository.findById(id)
+                .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Coupon not found."));
+        coupon.setActive(!coupon.isActive());
+        return toAdminCouponMap(couponRepository.save(coupon));
+    }
+
+    @Transactional
+    public void deleteCoupon(Long id) {
+        Coupon coupon = couponRepository.findById(id)
+                .orElseThrow(() -> new AuthException(HttpStatus.NOT_FOUND, "Coupon not found."));
+        couponRepository.delete(coupon);
+    }
+
+    private Map<String, Object> toAdminCouponMap(Coupon c) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", c.getId());
+        m.put("code", c.getCode());
+        m.put("description", c.getDescription());
+        m.put("discountType", c.getDiscountType().name());
+        m.put("discountValue", c.getDiscountValue());
+        m.put("minOrderAmount", c.getMinOrderAmount());
+        m.put("maxDiscountAmount", c.getMaxDiscountAmount());
+        m.put("active", c.isActive());
+        m.put("expiresAt", c.getExpiresAt());
+        return m;
     }
 }

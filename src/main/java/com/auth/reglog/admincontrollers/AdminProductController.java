@@ -1,6 +1,8 @@
 package com.auth.reglog.admincontrollers;
 
+import com.auth.reglog.adminservices.AdminAuditLogService;
 import com.auth.reglog.adminservices.AdminProductService;
+import com.auth.reglog.adminservices.AdminProductService.BulkProductUpdateItem;
 import com.auth.reglog.dto.request.AdminAddProductRequest;
 import com.auth.reglog.dto.request.AdminUpdateProductRequest;
 import com.auth.reglog.dto.response.ApiResponse;
@@ -32,9 +34,15 @@ public class AdminProductController {
     private static final long MAX_IMAGE_BYTES = 5L * 1024L * 1024L;
 
     private final AdminProductService adminProductService;
+    private AdminAuditLogService auditLogService;
 
     public AdminProductController(AdminProductService adminProductService) {
         this.adminProductService = adminProductService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditLogService(AdminAuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping
@@ -65,6 +73,38 @@ public class AdminProductController {
     ) {
         ProductResponse updated = adminProductService.updateProduct(id, request);
         return ResponseEntity.ok(ApiResponse.of("Product updated successfully", updated));
+    }
+
+    @PutMapping("/bulk")
+    public ResponseEntity<ApiResponse> bulkUpdateProducts(@RequestBody List<BulkProductUpdateItem> items) {
+        List<ProductResponse> updated = adminProductService.bulkUpdateProducts(items);
+        if (auditLogService != null) {
+            auditLogService.record("BULK_UPDATE_PRODUCTS", "PRODUCT", "batch", "Updated " + updated.size() + " products");
+        }
+        return ResponseEntity.ok(ApiResponse.of("Bulk inventory update applied", updated));
+    }
+
+    @GetMapping(value = "/export-csv", produces = "text/csv")
+    public ResponseEntity<String> exportProductsCsv() {
+        String csv = adminProductService.exportProductsCsv();
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=\"siya-vastra-catalog.csv\"")
+                .body(csv);
+    }
+
+    @PostMapping("/import-csv")
+    public ResponseEntity<ApiResponse> importProductsCsv(@RequestBody Map<String, String> body) {
+        String csv = body != null ? body.get("csv") : null;
+        Map<String, Object> summary = adminProductService.importProductsCsv(csv);
+        if (auditLogService != null) {
+            auditLogService.record(
+                    "IMPORT_PRODUCTS_CSV",
+                    "PRODUCT",
+                    "csv",
+                    "Created=" + summary.get("createdCount") + ", Updated=" + summary.get("updatedCount")
+            );
+        }
+        return ResponseEntity.ok(ApiResponse.of("CSV import completed", summary));
     }
 
     @PostMapping(value = "/upload-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

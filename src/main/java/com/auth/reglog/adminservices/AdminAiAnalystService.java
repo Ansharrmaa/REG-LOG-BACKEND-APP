@@ -198,6 +198,18 @@ public class AdminAiAnalystService {
               .append("\n");
         }
 
+        Map<String, Object> cohorts = adminReportService.getCohortAndAbandonmentAnalytics();
+        sb.append(String.format(
+                "- Cohorts & Abandoned Carts: Active Cart Users=%s, Cart Value=INR %s, Checkout Drop-offs=%s, Repeat Buyers=%s/%s (%s%%), Top Customer LTV=INR %s\n",
+                cohorts.get("activeCartUsers"),
+                cohorts.get("activeCartValue"),
+                cohorts.get("checkoutDropOffOrders"),
+                cohorts.get("repeatBuyersCount"),
+                cohorts.get("uniqueBuyersCount"),
+                cohorts.get("repeatBuyerRatePct"),
+                cohorts.get("topCustomerLtv")
+        ));
+
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("revenue", daily.getTotalRevenue());
         summary.put("aov", daily.getAverageOrderValue());

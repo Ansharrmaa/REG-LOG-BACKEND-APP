@@ -1,5 +1,6 @@
 package com.auth.reglog.admincontrollers;
 
+import com.auth.reglog.adminservices.AdminAuditLogService;
 import com.auth.reglog.adminservices.AdminService;
 import com.auth.reglog.dto.response.ApiResponse;
 import com.auth.reglog.dto.response.OrderResponse;
@@ -25,10 +26,16 @@ public class AdminController {
 
     private final AdminService adminService;
     private final OrderService orderService;
+    private AdminAuditLogService auditLogService;
 
     public AdminController(AdminService adminService, OrderService orderService) {
         this.adminService = adminService;
         this.orderService = orderService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAuditLogService(AdminAuditLogService auditLogService) {
+        this.auditLogService = auditLogService;
     }
 
     @GetMapping("/dashboard")
@@ -57,6 +64,41 @@ public class AdminController {
         }
         FulfillmentStatus target = FulfillmentStatus.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         OrderResponse updated = orderService.updateFulfillmentStatus(orderNumber, target);
+        if (auditLogService != null) {
+            auditLogService.record("UPDATE_FULFILLMENT", "ORDER", orderNumber, "Set fulfillment=" + target.name());
+        }
         return ResponseEntity.ok(ApiResponse.of("Order updated to " + target.name(), updated));
+    }
+
+    @PutMapping("/orders/{orderNumber}/tracking")
+    @Operation(summary = "Attach courier & AWB tracking to an order")
+    public ResponseEntity<ApiResponse> updateOrderTracking(
+            @PathVariable("orderNumber") String orderNumber,
+            @RequestBody Map<String, String> body
+    ) {
+        String courierName = body != null ? body.get("courierName") : null;
+        String trackingNumber = body != null ? body.get("trackingNumber") : null;
+        OrderResponse updated = orderService.updateOrderTracking(orderNumber, courierName, trackingNumber);
+        if (auditLogService != null) {
+            auditLogService.record("UPDATE_TRACKING", "ORDER", orderNumber,
+                    "Courier=" + courierName + ", AWB=" + trackingNumber);
+        }
+        return ResponseEntity.ok(ApiResponse.of("Tracking details updated", updated));
+    }
+
+    @PutMapping("/orders/{orderNumber}/refund")
+    @Operation(summary = "Process return or refund status for an order")
+    public ResponseEntity<ApiResponse> processOrderRefund(
+            @PathVariable("orderNumber") String orderNumber,
+            @RequestBody Map<String, String> body
+    ) {
+        String refundStatus = body != null ? body.get("refundStatus") : null;
+        String refundReason = body != null ? body.get("refundReason") : null;
+        OrderResponse updated = orderService.processOrderRefund(orderNumber, refundStatus, refundReason);
+        if (auditLogService != null) {
+            auditLogService.record("PROCESS_REFUND", "ORDER", orderNumber,
+                    "Refund=" + refundStatus + (refundReason != null ? " (" + refundReason + ")" : ""));
+        }
+        return ResponseEntity.ok(ApiResponse.of("Refund status updated", updated));
     }
 }

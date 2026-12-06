@@ -167,6 +167,61 @@ public class OrderService {
         return toOrderResponse(saved);
     }
 
+    @Transactional
+    public OrderResponse updateOrderTracking(String orderNumber, String courierName, String trackingNumber) {
+        Order order = orderRepository.findByOrderNumber(orderNumber)
+                .orElseThrow(() -> new PaymentException(
+                        HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found: " + orderNumber, false, "VIEW_ORDERS"
+                ));
+        order.setCourierName(courierName != null && !courierName.isBlank() ? courierName.trim() : null);
+        order.setTrackingNumber(trackingNumber != null && !trackingNumber.isBlank() ? trackingNumber.trim() : null);
+        if (order.getTrackingNumber() != null && (order.getFulfillmentStatus() == null
+                || order.getFulfillmentStatus() == FulfillmentStatus.CONFIRMED
+                || order.getFulfillmentStatus() == FulfillmentStatus.PACKED)) {
+            order.setFulfillmentStatus(FulfillmentStatus.SHIPPED);
+            Instant now = Instant.now();
+            if (order.getPackedAt() == null) order.setPackedAt(now);
+            if (order.getShippedAt() == null) order.setShippedAt(now);
+        }
+        Order saved = orderRepository.save(order);
+        if (saved.getTrackingNumber() != null) {
+            emailService.sendOrderStatusUpdateEmail(
+                    saved,
+                    "Dispatched with Tracking",
+                    "Your order #" + saved.getOrderNumber() + " has been dispatched via "
+                            + (saved.getCourierName() != null ? saved.getCourierName() : "Courier")
+                            + " (AWB: " + saved.getTrackingNumber() + ")."
+            );
+        }
+        return toOrderResponse(saved);
+    }
+
+    @Transactional
+    public OrderResponse processOrderRefund(String orderNumber, String refundStatus, String refundReason) {
+        Order order = orderRepository.findByOrderNumber(orderNumber)
+                .orElseThrow(() -> new PaymentException(
+                        HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found: " + orderNumber, false, "VIEW_ORDERS"
+                ));
+        String normalized = refundStatus != null ? refundStatus.trim().toUpperCase(java.util.Locale.ROOT) : "NONE";
+        order.setRefundStatus(normalized);
+        order.setRefundReason(refundReason != null && !refundReason.isBlank() ? refundReason.trim() : null);
+        if ("REFUNDED".equals(normalized)) {
+            order.setStatus(OrderStatus.REFUNDED);
+            order.setFulfillmentStatus(FulfillmentStatus.CANCELLED);
+            if (order.getCancelledAt() == null) order.setCancelledAt(Instant.now());
+        } else if ("REQUESTED".equals(normalized) || "APPROVED".equals(normalized)) {
+            order.setStatus(OrderStatus.REFUND_REQUIRED);
+        }
+        Order saved = orderRepository.save(order);
+        emailService.sendOrderStatusUpdateEmail(
+                saved,
+                "Return / Refund Update: " + normalized,
+                "Your Siya Vastra order #" + saved.getOrderNumber() + " refund status is now " + normalized
+                        + (saved.getRefundReason() != null ? " (" + saved.getRefundReason() + ")." : ".")
+        );
+        return toOrderResponse(saved);
+    }
+
     @Transactional(readOnly = true)
     public List<OrderResponse> getRecentOrdersForAdmin() {
         return orderRepository.findAllOrdersWithItemsByStatuses(SUCCESSFUL_STATUSES)
@@ -215,6 +270,10 @@ public class OrderService {
         dto.setShippedAt(order.getShippedAt());
         dto.setDeliveredAt(order.getDeliveredAt());
         dto.setCancelledAt(order.getCancelledAt());
+        dto.setCourierName(order.getCourierName());
+        dto.setTrackingNumber(order.getTrackingNumber());
+        dto.setRefundStatus(order.getRefundStatus());
+        dto.setRefundReason(order.getRefundReason());
         dto.setSubtotal(order.getSubtotal());
         dto.setShippingFee(order.getShippingFee());
         dto.setCouponCode(order.getCouponCode());

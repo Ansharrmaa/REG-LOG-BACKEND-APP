@@ -19,6 +19,10 @@ public class OrderResponse {
     private Instant shippedAt;
     private Instant deliveredAt;
     private Instant cancelledAt;
+    private String courierName;
+    private String trackingNumber;
+    private String refundStatus;
+    private String refundReason;
     private BigDecimal subtotal;
     private BigDecimal shippingFee;
     private String couponCode;
@@ -103,4 +107,12 @@ public class OrderResponse {
     public void setItems(List<OrderItemResponse> items) { this.items = items; }
     public List<PaymentAttemptResponse> getPaymentAttempts() { return paymentAttempts; }
     public void setPaymentAttempts(List<PaymentAttemptResponse> paymentAttempts) { this.paymentAttempts = paymentAttempts; }
+    public String getCourierName() { return courierName; }
+    public void setCourierName(String courierName) { this.courierName = courierName; }
+    public String getTrackingNumber() { return trackingNumber; }
+    public void setTrackingNumber(String trackingNumber) { this.trackingNumber = trackingNumber; }
+    public String getRefundStatus() { return refundStatus; }
+    public void setRefundStatus(String refundStatus) { this.refundStatus = refundStatus; }
+    public String getRefundReason() { return refundReason; }
+    public void setRefundReason(String refundReason) { this.refundReason = refundReason; }
 }

@@ -56,4 +56,12 @@ public class AdminReportController {
         AdminTimeSeriesReportResponse report = adminReportService.getTimeSeriesReport(period);
         return ResponseEntity.ok(ApiResponse.of("Time-series analytics generated", report));
     }
+
+    @GetMapping("/cohorts")
+    public ResponseEntity<ApiResponse> cohortAndAbandonmentReport() {
+        return ResponseEntity.ok(ApiResponse.of(
+                "Cohort & abandonment analytics generated",
+                adminReportService.getCohortAndAbandonmentAnalytics()
+        ));
+    }
 }
