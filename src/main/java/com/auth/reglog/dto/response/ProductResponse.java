@@ -20,6 +20,7 @@ public class ProductResponse {
     private List<String> imageUrls;
     private String audience;
     private String occasion;
+    private String originState;
     private double averageRating;
     private long reviewCount;
 
@@ -131,6 +132,14 @@ public class ProductResponse {
 
     public void setOccasion(String occasion) {
         this.occasion = occasion;
+    }
+
+    public String getOriginState() {
+        return originState;
+    }
+
+    public void setOriginState(String originState) {
+        this.originState = originState;
     }
 
     public Integer getNotifiedSubscribersCount() {

@@ -186,7 +186,7 @@ public class AdminProductService {
                         .map(ProductImage::getImageUrl)
                         .filter(u -> u != null && !u.isBlank())
                         .toList();
-        return new ProductResponse(
+        ProductResponse res = new ProductResponse(
                 p.getId(),
                 p.getName(),
                 p.getDescription(),
@@ -198,6 +198,8 @@ public class AdminProductService {
                 p.getAudience() != null ? p.getAudience() : "WOMEN",
                 p.getOccasion()
         );
+        res.setOriginState(p.getOriginState());
+        return res;
     }
 
     /**

@@ -106,6 +106,23 @@ public class ProductService {
             String audience,
             String occasion
     ) {
+        return getAllProducts(category, categoryId, query, minPrice, maxPrice, inStockOnly, sort, audience, occasion, null, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAllProducts(
+            String category,
+            Long categoryId,
+            String query,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean inStockOnly,
+            String sort,
+            String audience,
+            String occasion,
+            String originState,
+            Boolean includeStateArchive
+    ) {
         List<Product> products;
 
         if (category != null && !category.isBlank()) {
@@ -117,6 +134,15 @@ public class ProductService {
         }
 
         Stream<Product> stream = products.stream();
+
+        if (originState != null && !originState.isBlank()) {
+            String targetState = originState.trim().toLowerCase(Locale.ROOT);
+            stream = stream.filter(p ->
+                    p.getOriginState() != null && p.getOriginState().trim().toLowerCase(Locale.ROOT).equals(targetState)
+            );
+        } else if (!Boolean.TRUE.equals(includeStateArchive) && (query == null || query.isBlank())) {
+            stream = stream.filter(p -> p.getOriginState() == null || p.getOriginState().isBlank());
+        }
 
         if (audience != null && !audience.isBlank() && !"ALL".equalsIgnoreCase(audience.trim())) {
             String targetAudience = audience.trim().toUpperCase(Locale.ROOT);
@@ -222,6 +248,7 @@ public class ProductService {
                 product.getAudience() != null ? product.getAudience() : "WOMEN",
                 product.getOccasion()
         );
+        response.setOriginState(product.getOriginState());
         if (ratingStats != null) {
             response.setAverageRating(ratingStats.averageRating());
             response.setReviewCount(ratingStats.reviewCount());

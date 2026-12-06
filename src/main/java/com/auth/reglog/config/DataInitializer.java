@@ -73,6 +73,7 @@ public class DataInitializer implements CommandLineRunner {
             log.info("Categories already exist (count: {}). Checking curated couture catalog...", categoryRepository.count());
             seedCuratedRichSarees();
             seedMensAndRichCoutureCollection();
+            seedStateHeritageCoutureIfMissing();
             repairDuplicateProductImages();
             seedCuratedProductReviewsIfMissing();
             return;
@@ -147,7 +148,47 @@ public class DataInitializer implements CommandLineRunner {
         log.info("Sample categories and products created successfully.");
         seedCuratedRichSarees();
         seedMensAndRichCoutureCollection();
+        seedStateHeritageCoutureIfMissing();
         seedCuratedProductReviewsIfMissing();
+    }
+
+    private void seedStateHeritageCoutureIfMissing() {
+        List<StateCoutureCatalogSeeds.StateProductSeed> seeds = StateCoutureCatalogSeeds.allSeeds();
+        java.util.Map<String, Category> categoryCache = new java.util.HashMap<>();
+        java.util.Set<String> existingNames = productRepository.findAll().stream()
+                .map(p -> p.getName() != null ? p.getName().trim().toLowerCase(java.util.Locale.ROOT) : "")
+                .collect(java.util.stream.Collectors.toSet());
+
+        java.util.List<Product> toInsert = new java.util.ArrayList<>();
+        for (StateCoutureCatalogSeeds.StateProductSeed seed : seeds) {
+            String key = seed.name().trim().toLowerCase(java.util.Locale.ROOT);
+            if (existingNames.contains(key)) {
+                continue;
+            }
+            Category category = categoryCache.computeIfAbsent(seed.categoryName(), this::getOrCreateCategory);
+            Product product = new Product();
+            product.setName(seed.name());
+            product.setDescription(seed.description());
+            product.setPrice(seed.price());
+            product.setStock(seed.stock());
+            product.setCategory(category);
+            product.setAudience(seed.audience());
+            product.setOccasion(seed.occasion());
+            product.setOriginState(seed.originState());
+
+            ProductImage image = new ProductImage();
+            image.setProduct(product);
+            image.setImageUrl(seed.imageUrl());
+            product.getImages().add(image);
+
+            toInsert.add(product);
+            existingNames.add(key);
+        }
+
+        if (!toInsert.isEmpty()) {
+            productRepository.saveAll(toInsert);
+            log.info("Batch-seeded {} state-specific heritage couture products across 18 Indian states.", toInsert.size());
+        }
     }
 
     private void seedCuratedRichSarees() {

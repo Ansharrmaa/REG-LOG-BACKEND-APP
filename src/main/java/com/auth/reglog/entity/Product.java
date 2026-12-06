@@ -39,6 +39,9 @@ public class Product {
     @Column(name = "occasion", length = 60)
     private String occasion;
 
+    @Column(name = "origin_state", length = 60)
+    private String originState;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "category_id", nullable = false)
     private Category category;
@@ -156,5 +159,13 @@ public class Product {
 
     public void setOccasion(String occasion) {
         this.occasion = occasion;
+    }
+
+    public String getOriginState() {
+        return originState;
+    }
+
+    public void setOriginState(String originState) {
+        this.originState = originState;
     }
 }

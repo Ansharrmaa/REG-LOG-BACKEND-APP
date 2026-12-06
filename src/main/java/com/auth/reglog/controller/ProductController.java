@@ -68,6 +68,10 @@ public class ProductController {
             @RequestParam(value = "audience", required = false) String audience,
             @Parameter(description = "Occasion filter: Bridal, Festive & Diwali, Wedding Guest, Puja & Temple")
             @RequestParam(value = "occasion", required = false) String occasion,
+            @Parameter(description = "Filter by Indian origin state (optional)")
+            @RequestParam(value = "state", required = false) String state,
+            @Parameter(description = "Include 18-state Heritage Atlas archive products")
+            @RequestParam(value = "includeStateArchive", required = false) Boolean includeStateArchive,
             HttpServletRequest request
     ) {
         // Extract logged-in username if authenticated
@@ -83,7 +87,7 @@ public class ProductController {
         }
 
         List<ProductResponse> products = productService.getAllProducts(
-                category, categoryId, q, minPrice, maxPrice, inStockOnly, sort, audience, occasion
+                category, categoryId, q, minPrice, maxPrice, inStockOnly, sort, audience, occasion, state, includeStateArchive
         );
         ProductCatalogResponse response = new ProductCatalogResponse(username, products);
         return ResponseEntity.ok(response);
