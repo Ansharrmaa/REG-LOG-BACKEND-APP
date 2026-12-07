@@ -204,7 +204,12 @@ public class DataInitializer implements CommandLineRunner {
             if (p.getName() == null) continue;
             String key = p.getName().trim().toLowerCase(java.util.Locale.ROOT);
             existingByName.putIfAbsent(key, p);
-            if (p.getOriginState() != null && !p.getOriginState().isBlank() && !p.isDeleted() && !activeSeedNames.contains(key)) {
+            boolean hasPhotoAndStock = p.getStock() > 0 && p.getImages() != null && !p.getImages().isEmpty();
+            if (p.isDeleted() && hasPhotoAndStock) {
+                p.setDeleted(false);
+                toSave.add(p);
+            } else if (p.getOriginState() != null && !p.getOriginState().isBlank() && !p.isDeleted()
+                    && !activeSeedNames.contains(key) && !hasPhotoAndStock) {
                 p.setDeleted(true);
                 toSave.add(p);
                 trimmed++;
