@@ -77,17 +77,17 @@ public final class StateCoutureCatalogSeeds {
                 s("Tamil Nadu", "Temple-Border Silk Shirt & Panchakacham", "Double-Zari Kara Edge on Pure Kanchipuram Silk.", "22900.00", 0, "Kurta & Sets", "MEN", "Bridal", null),
 
                 // 6. KERALA (5 Women + 5 Men)
-                s("Kerala", "Balaramapuram Pure Gold Kasavu Set Mundu", "Hand-Loomed Real Zari Kara Border on Unbleached 100s Combed Cotton.", "14500.00", 0, "Heritage Sarees", "WOMEN", "Puja & Temple", null),
-                s("Kerala", "Kuthampully Burnished Gold Tissue Saree", "Full Zari Tissue & Temple Edge on Silk-Cotton Gold Tissue.", "24900.00", 0, "Heritage Sarees", "WOMEN", "Bridal", null),
+                s("Kerala", "Balaramapuram Pure Gold Kasavu Set Mundu", "Hand-Loomed Real Zari Kara Border on Unbleached 100s Combed Cotton.", "14500.00", 8, "Heritage Sarees", "WOMEN", "Puja & Temple", "/images/heritage/kl-balaramapuram-kasavu.jpg"),
+                s("Kerala", "Kuthampully Burnished Gold Tissue Saree", "Full Zari Tissue & Temple Edge on Silk-Cotton Gold Tissue.", "24900.00", 6, "Heritage Sarees", "WOMEN", "Bridal", "/images/heritage/kl-kuthampully-tissue.jpg"),
                 s("Kerala", "Guruvayur Mural-Painted Kasavu Saree", "Hand-Painted Krishna & Lotus Pallu on Handloom Cotton-Silk.", "18900.00", 0, "Contemporary Drapes", "WOMEN", "Festive & Diwali", null),
-                s("Kerala", "Balaramapuram Double-Kara Kasavu Mundu", "Broad Twin Gold Zari Border on Unbleached Handloom Cotton.", "8900.00", 0, "Kurta & Sets", "MEN", "Puja & Temple", null),
+                s("Kerala", "Balaramapuram Double-Kara Kasavu Mundu", "Broad Twin Gold Zari Border on Unbleached Handloom Cotton.", "8900.00", 10, "Kurta & Sets", "MEN", "Puja & Temple", "/images/heritage/kl-double-kara-mundu.jpg"),
                 s("Kerala", "Ivory Kasavu Melmundu Shoulder Cloth Set", "Matching Zari Border Stole & Mundu on Silk-Cotton Blend.", "12400.00", 0, "Kurta & Sets", "MEN", "Bridal", null),
 
                 // 7. KARNATAKA (5 Women + 5 Men)
-                s("Karnataka", "Wadiyar Heritage Mysore Crepe Silk Saree", "Minimalist Pure Gold Zari & Mango Butti on Pure Mysore Mulberry Crepe.", "34900.00", 0, "Heritage Sarees", "WOMEN", "Festive & Diwali", null),
-                s("Karnataka", "Ilkal Tope-Teni Crimson Silk-Cotton Saree", "Interlocked Red-White Temple Pallu on Cotton Body & Pure Silk Pallu.", "14500.00", 0, "Heritage Sarees", "WOMEN", "Puja & Temple", null),
+                s("Karnataka", "Wadiyar Heritage Mysore Crepe Silk Saree", "Minimalist Pure Gold Zari & Mango Butti on Pure Mysore Mulberry Crepe.", "34900.00", 6, "Heritage Sarees", "WOMEN", "Festive & Diwali", "/images/heritage/ka-mysore-crepe-saree.jpg"),
+                s("Karnataka", "Ilkal Tope-Teni Crimson Silk-Cotton Saree", "Interlocked Red-White Temple Pallu on Cotton Body & Pure Silk Pallu.", "14500.00", 9, "Heritage Sarees", "WOMEN", "Puja & Temple", "/images/heritage/ka-ilkal-tope-teni.jpg"),
                 s("Karnataka", "Dharwad Kasuti Hand-Embroidered Saree", "Gopura, Chariot & Lotus Counted Stitch on Ilkal Silk-Cotton.", "19800.00", 0, "Heritage Sarees", "WOMEN", "Festive & Diwali", null),
-                s("Karnataka", "Mysore Silk Panche, Kurta & Zari Peta", "Gilded Wadiyar Turban & Gold Border on Pure Mysore Mulberry Silk.", "29500.00", 0, "Men's Royal Sherwanis", "MEN", "Bridal", null),
+                s("Karnataka", "Mysore Silk Panche, Kurta & Zari Peta", "Gilded Wadiyar Turban & Gold Border on Pure Mysore Mulberry Silk.", "29500.00", 7, "Men's Royal Sherwanis", "MEN", "Bridal", "/images/heritage/ka-mysore-peta-panche.jpg"),
                 s("Karnataka", "Kodava Kuppia Coat & Crimson Sash Set", "Wrap Coat, Chele Waistband & Peeche Kathi in Heavy Wool-Silk.", "44000.00", 0, "Men's Royal Sherwanis", "MEN", "Bridal", null),
 
                 // 8. TELANGANA (5 Women + 5 Men)
